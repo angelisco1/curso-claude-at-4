@@ -47,35 +47,41 @@
       </div>
     </div>
 
-    <div class="ingredients-section">
-      <h2>Ingredientes del plato</h2>
+    <fieldset class="ingredients-section">
+      <legend><h2>Ingredientes del plato</h2></legend>
 
       @if (form.ingredients.length > 0) {
-        <div class="ingredient-chips">
+        <ul class="ingredient-chips">
           @for (ing of form.ingredients; track ing.ingredientId) {
-            <div class="ingredient-chip">
+            <li class="ingredient-chip">
               <span>{{ getIngredientName(ing.ingredientId) }} — {{ ing.quantity }}</span>
               <button type="button" class="chip-remove" [attr.aria-label]="'Quitar ' + getIngredientName(ing.ingredientId)" (click)="removeIngredient(ing.ingredientId)">
                 <lucide-icon aria-hidden="true" name="trash-2" [size]="12"></lucide-icon>
               </button>
-            </div>
+            </li>
           }
-        </div>
+        </ul>
       }
 
       <div class="add-ingredient-row">
-        <select class="form-control" [(ngModel)]="newIngredientId" name="newIngredientId">
-          <option value="">Seleccionar ingrediente</option>
-          @for (i of ingredientStore.ingredients(); track i.id) {
-            <option [value]="i.id">{{ i.name }} ({{ i.unit }})</option>
-          }
-        </select>
-        <input type="number" class="form-control qty-input" [(ngModel)]="newIngredientQty" name="newIngredientQty" placeholder="Cant." />
+        <div class="form-group grow">
+          <label class="field-label" for="dish-ingredient">Ingrediente</label>
+          <select id="dish-ingredient" class="form-control" [(ngModel)]="newIngredientId" name="newIngredientId">
+            <option value="">Seleccionar ingrediente</option>
+            @for (i of ingredientStore.ingredients(); track i.id) {
+              <option [value]="i.id">{{ i.name }} ({{ i.unit }})</option>
+            }
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="field-label" for="dish-ingredient-qty">Cantidad</label>
+          <input id="dish-ingredient-qty" type="number" class="form-control qty-input" [(ngModel)]="newIngredientQty" name="newIngredientQty" />
+        </div>
         <button type="button" class="btn btn-secondary btn-sm" aria-label="Añadir ingrediente" (click)="addIngredient()">
           <lucide-icon aria-hidden="true" name="plus" [size]="14"></lucide-icon>
         </button>
       </div>
-    </div>
+    </fieldset>
 
     <div class="form-actions">
       <a class="btn btn-secondary" [routerLink]="listUrl">Cancelar</a>

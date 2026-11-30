@@ -113,4 +113,42 @@ describe('DishFormComponent', () => {
       icons.forEach(i => expect(i.getAttribute('aria-hidden')).toBe('true'))
     })
   })
+
+  describe('sección de ingredientes', () => {
+    async function ready() {
+      const fixture = await createComponent()
+      fixture.componentInstance.form.ingredients = [{ ingredientId: 'i1', quantity: 2 }]
+      await loadIngredients(fixture)
+      return fixture.nativeElement as HTMLElement
+    }
+
+    it('es un fieldset con legend y la lista es ul/li', async () => {
+      const el = await ready()
+      const fieldset = el.querySelector('fieldset')
+      expect(fieldset?.querySelector('legend')?.textContent?.trim()).toBe('Ingredientes del plato')
+      expect(fieldset?.querySelectorAll('ul > li').length).toBe(1)
+    })
+
+    it('select y cantidad tienen etiquetas propias', async () => {
+      const el = await ready()
+      const labelFor = (text: string) => {
+        const l = Array.from(el.querySelectorAll('label')).find(x => x.textContent?.trim() === text)
+        return el.querySelector(`#${l!.htmlFor}`)?.tagName
+      }
+      expect(labelFor('Ingrediente')).toBe('SELECT')
+      expect(labelFor('Cantidad')).toBe('INPUT')
+    })
+
+    it('el orden de foco en el DOM es el lógico y sin tabindex positivos', async () => {
+      const el = await ready()
+      const focusables = Array.from(el.querySelectorAll<HTMLElement>('a[href], button, input, select, textarea'))
+      const names = focusables.map(f => f.id || f.getAttribute('aria-label') || f.textContent?.trim())
+      expect(names).toEqual([
+        'Volver a la lista de platos', 'dish-name', 'dish-price', 'dish-category', 'dish-available',
+        'dish-description', 'Quitar Tomate (kg)', 'dish-ingredient', 'dish-ingredient-qty',
+        'Añadir ingrediente', 'Cancelar', 'Guardar'
+      ])
+      el.querySelectorAll('[tabindex]').forEach(t => expect(Number(t.getAttribute('tabindex'))).toBeLessThanOrEqual(0))
+    })
+  })
 })

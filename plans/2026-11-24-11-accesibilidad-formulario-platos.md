@@ -85,7 +85,7 @@ Hacer que el formulario de creación/edición de platos de `web-admin` cumpla WC
 
 ### Tarea 5: Agrupación y orden lógico de la sección de ingredientes
 
-- [ ] **Hecha**
+- [x] **Hecha**
 - **Archivos**: `dish-form.component.html`, `dish-form.component.css`, `dish-form.component.spec.ts`
 - **Test (rojo)**: la sección de ingredientes es un `fieldset` con `legend` "Ingredientes del plato"; la lista de ingredientes añadidos es una `ul/li`; los controles de añadir (select, cantidad, botón) tienen etiquetas propias ("Ingrediente", "Cantidad"); el orden en el DOM es: volver → nombre → precio → categoría → disponible → descripción → ingredientes añadidos (quitar) → select → cantidad → añadir → Cancelar → Guardar, sin `tabindex` positivos.
 - **Cambio (verde)**: reestructurar el HTML en ese orden, usar `fieldset/legend` y `ul`, añadir `label` visibles (o visualmente ocultos con una clase utilitaria `sr-only` si se mantiene el diseño compacto).
