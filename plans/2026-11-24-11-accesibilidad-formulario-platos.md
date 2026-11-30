@@ -149,7 +149,7 @@ Hacer que el formulario de creación/edición de platos de `web-admin` cumpla WC
 
 ### Tarea 13: Spec E2E de teclado con vídeo (criterio de aceptación)
 
-- [ ] **Hecha**
+- [x] **Hecha**
 - **Archivos**: nuevo `packages/web-admin/e2e/dish-form-keyboard.spec.ts`
 - **Test (rojo)**: un único test que solo usa `page.keyboard` (sin `click`/`fill` sobre los controles; el inicio de sesión se hace por teclado o con estado de sesión reutilizado) y espera ~700-1000 ms entre acciones (`slowMo` o pausas explícitas). Flujo:
   1. Entrar en "Nuevo plato" tabulando hasta el enlace/botón y pulsando Enter.
