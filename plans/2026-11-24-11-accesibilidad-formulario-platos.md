@@ -125,7 +125,7 @@ Hacer que el formulario de creación/edición de platos de `web-admin` cumpla WC
 
 ### Tarea 10: Foco visible (2.4.7, 2.4.11, 2.4.13)
 
-- [ ] **Hecha**
+- [x] **Hecha**
 - **Archivos**: `packages/web-admin/src/styles.css`, nuevo test de estilos `packages/web-admin/src/styles.spec.ts` (o comprobación en el E2E)
 - **Test (rojo)**: el CSS global define un `:focus-visible` común para `a`, `button`, `input`, `select`, `textarea` con contorno sólido de ≥ 2 px, contraste ≥ 3:1 frente al fondo y `outline-offset` positivo; ningún elemento interactivo del formulario queda con `outline: none` sin sustituto. Falla porque `button` y `.form-control` tienen `outline: none`.
 - **Cambio (verde)**: eliminar `outline: none` de `button` y `.form-control:focus`, añadir una regla `:focus-visible` global con un token de color (`--focus-ring`) y mantener el halo existente como refuerzo; asegurar que el foco no queda tapado por cabeceras fijas (2.4.11).

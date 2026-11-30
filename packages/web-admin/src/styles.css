@@ -14,6 +14,7 @@
   --green-light: #4ade80;
   --green-medium: #22c55e;
   --green-dark: #16a34a;
+  --focus-ring: #7dd3fc;
   --green-glow: rgba(74, 222, 128, 0.15);
   --red: #ef4444;
   --red-glow: rgba(239, 68, 68, 0.15);
@@ -55,8 +56,12 @@ button {
   font-family: inherit;
   cursor: pointer;
   border: none;
-  outline: none;
   font-size: inherit;
+}
+
+a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
 }
 
 input, select, textarea {
@@ -133,7 +138,6 @@ input, select, textarea {
 }
 
 .form-control:focus {
-  outline: none;
   border-color: var(--border-focus);
   box-shadow: 0 0 0 3px var(--green-glow);
 }
