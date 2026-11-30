@@ -23,6 +23,16 @@ npm start
 
 La aplicación estará disponible en `http://localhost:4200`
 
+## Tests
+
+```bash
+npm run test -w @resttek/web-admin   # componentes y estilos (vitest + jsdom)
+npx playwright install chromium      # solo la primera vez
+npm run e2e -w @resttek/web-admin    # E2E con Playwright (levanta API y web-admin si no están)
+```
+
+El E2E `e2e/dish-form-keyboard.spec.ts` completa el formulario de platos solo con teclado y regenera el vídeo `e2e/videos/dish-form-keyboard.webm`.
+
 ## Funcionalidades
 
 ### Dashboard

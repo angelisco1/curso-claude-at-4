@@ -387,8 +387,25 @@ El sistema de diseño es **dark mode** e incluye:
 >
 > | Fichero | Estado respecto a `base.css` |
 > | --- | --- |
-> | `web-admin/src/styles.css` | copia idéntica |
+> | `web-admin/src/styles.css` | copia con ajustes de accesibilidad (`--focus-ring`, `--error-text`, `--border-control`, `--text-muted`, `.sr-only`, `:focus-visible`) |
 > | `web-clientes/src/styles.css` | copia idéntica |
 > | `web-empleados/src/styles.css` | copia con 46 líneas propias añadidas |
 >
 > En la práctica hay **cuatro copias del design system** y el fichero de `web-shared` es código muerto. Al tocar un estilo común hay que replicarlo en las tres apps, o se desincronizan.
+
+## Accesibilidad y pruebas (web-admin)
+
+El formulario de platos (`dish-form`) cumple WCAG 2.2 AA y sirve de referencia para el resto de formularios.
+
+- **Semántica**: `<form novalidate>`, `<label for>` con `id` únicos, `<fieldset>/<legend>` para grupos, `<h1>`/`<h2>`, botones y enlaces reales (nunca `div` con `(click)`), `aria-label` en controles de solo icono y `aria-hidden="true"` en los `lucide-icon` decorativos.
+- **Errores**: validación propia en cliente (`novalidate`). Cada campo inválido lleva `aria-invalid="true"` y `aria-describedby` apuntando a un `<p class="field-error" id="...-error">`; el error se limpia al corregir el campo. Tras un envío inválido el foco pasa a un resumen (`#error-summary`, `tabindex="-1"`) con enlaces a cada campo. Los errores de API usan `role="alert"`.
+- **Foco**: `:focus-visible` global con el token `--focus-ring` (contorno sólido de 2px y offset 2px); nunca se usa `outline: none` sin sustituto. Tras añadir/quitar un ingrediente el foco se mueve explícitamente con `afterNextRender` (siguiente botón "Quitar" o el select).
+- **Anuncios**: región `aria-live="polite"` con la clase utilitaria `.sr-only` (definida en `styles.css`) para "Ingrediente X añadido/quitado"; el formulario usa `aria-busy` y el botón Guardar `aria-disabled` (no `disabled`, para no perder el foco) mientras guarda.
+- **Contraste y tamaño**: tokens `--text-muted`, `--error-text` y `--border-control` ajustados a 4.5:1 (texto) y 3:1 (bordes); objetivos mínimos de 24×24 px (`.btn-sm`, `.chip-remove`). `src/styles.spec.ts` lo comprueba sobre los tokens.
+
+### Tests de web-admin
+
+- Unitarios/componentes: `npm run test -w @resttek/web-admin` (builder `@angular/build:unit-test` con vitest + jsdom).
+- E2E: `npm run e2e -w @resttek/web-admin` (Playwright, Chromium). Levanta la API (con seed) y web-admin si no están arrancados. Requiere `npx playwright install chromium` la primera vez.
+- Vídeo de aceptación: `packages/web-admin/e2e/videos/dish-form-keyboard.webm`, regenerado por `e2e/dish-form-keyboard.spec.ts` (flujo completo solo con teclado). El resto de artefactos de Playwright están ignorados por git.
+

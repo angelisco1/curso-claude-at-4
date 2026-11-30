@@ -165,7 +165,7 @@ Hacer que el formulario de creación/edición de platos de `web-admin` cumpla WC
 
 ### Tarea 14: Documentar y cierre
 
-- [ ] **Hecha**
+- [x] **Hecha**
 - **Archivos**: `docs/arquitectura/arquitectura-frontend.md`, `CLAUDE.md`, `packages/web-admin/README.md`
 - **Test (rojo)**: no aplica test automático; verificación manual de que los comandos documentados (`test` y `e2e` de web-admin, ubicación del vídeo) existen y funcionan.
 - **Cambio (verde)**: documentar las pautas de accesibilidad aplicadas (patrón de errores, gestión de foco, `sr-only`), cómo ejecutar los tests y E2E y dónde queda el vídeo; actualizar la sección de comandos de `CLAUDE.md`.
