@@ -16,12 +16,18 @@
     <div class="form-grid">
       <div class="form-group">
         <label class="field-label" for="dish-name">Nombre del plato (obligatorio)</label>
-        <input type="text" class="form-control" [(ngModel)]="form.name" id="dish-name" name="name" placeholder="Ensalada César" />
+        <input type="text" class="form-control" [(ngModel)]="form.name" (ngModelChange)="clearFieldError('name')" id="dish-name" name="name" placeholder="Ensalada César" [attr.aria-invalid]="fieldErrors().name ? 'true' : null" [attr.aria-describedby]="fieldErrors().name ? 'dish-name-error' : null" />
+        @if (fieldErrors().name) {
+          <p class="field-error" id="dish-name-error">{{ fieldErrors().name }}</p>
+        }
       </div>
 
       <div class="form-group">
         <label class="field-label" for="dish-price">Precio (€) (obligatorio)</label>
-        <input type="number" class="form-control" [(ngModel)]="form.price" id="dish-price" name="price" />
+        <input type="number" class="form-control" [(ngModel)]="form.price" (ngModelChange)="clearFieldError('price')" id="dish-price" name="price" [attr.aria-invalid]="fieldErrors().price ? 'true' : null" [attr.aria-describedby]="fieldErrors().price ? 'dish-price-error' : null" />
+        @if (fieldErrors().price) {
+          <p class="field-error" id="dish-price-error">{{ fieldErrors().price }}</p>
+        }
       </div>
 
       <div class="form-group">

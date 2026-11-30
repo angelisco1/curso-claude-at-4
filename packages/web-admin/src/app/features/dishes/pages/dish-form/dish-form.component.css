@@ -142,3 +142,12 @@ select.form-control {
 .btn, .chip-remove {
   cursor: pointer;
 }
+
+.field-error {
+  font-size: 13px;
+  color: var(--red);
+}
+
+.form-control[aria-invalid='true'] {
+  border-color: var(--red);
+}

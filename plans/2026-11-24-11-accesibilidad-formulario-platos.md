@@ -93,7 +93,7 @@ Hacer que el formulario de creación/edición de platos de `web-admin` cumpla WC
 
 ### Tarea 6: Validación en cliente con errores por campo
 
-- [ ] **Hecha**
+- [x] **Hecha**
 - **Archivos**: `dish-form.component.ts`, `dish-form.component.html`, `dish-form.component.css`, `dish-form.component.spec.ts`
 - **Test (rojo)**: al enviar con nombre vacío y precio 0 no se llama al store; aparece un mensaje de error junto a cada campo inválido ("El nombre es obligatorio", "El precio debe ser mayor que 0"), el control tiene `aria-invalid="true"` y `aria-describedby` apuntando al `id` del mensaje; con datos válidos no hay errores y se llama al store.
 - **Cambio (verde)**: añadir un signal de errores por campo y un método de validación que se ejecuta en `onSubmit`; pintar los mensajes (texto, no solo color: 1.4.1/3.3.1) y atributos ARIA; limpiar el error de un campo al corregirlo.

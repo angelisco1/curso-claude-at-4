@@ -1,10 +1,11 @@
 import { TestBed } from '@angular/core/testing'
-import { provideRouter } from '@angular/router'
+import { provideRouter, Router } from '@angular/router'
 import { provideHttpClient } from '@angular/common/http'
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing'
 import { provideZonelessChangeDetection } from '@angular/core'
 import { LucideAngularModule, ChevronLeft, Plus, Trash2 } from 'lucide-angular'
 import { DishFormComponent } from './dish-form.component'
+import { DishStore } from '../../store/dish.store'
 
 async function createComponent() {
   TestBed.configureTestingModule({
@@ -149,6 +150,58 @@ describe('DishFormComponent', () => {
         'Añadir ingrediente', 'Cancelar', 'Guardar'
       ])
       el.querySelectorAll('[tabindex]').forEach(t => expect(Number(t.getAttribute('tabindex'))).toBeLessThanOrEqual(0))
+    })
+  })
+
+  describe('validación en cliente', () => {
+    async function setup() {
+      const fixture = await createComponent()
+      const store = TestBed.inject(DishStore)
+      const create = vi.spyOn(store, 'create').mockResolvedValue()
+      vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true)
+      const el = fixture.nativeElement as HTMLElement
+      const submit = async () => {
+        el.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }))
+        await fixture.whenStable()
+        fixture.detectChanges()
+      }
+      return { fixture, create, el, submit }
+    }
+
+    it('con nombre vacío y precio 0 no llama al store y muestra errores asociados', async () => {
+      const { create, el, submit } = await setup()
+      await submit()
+      expect(create).not.toHaveBeenCalled()
+      const name = el.querySelector('#dish-name')!
+      const price = el.querySelector('#dish-price')!
+      expect(el.querySelector('#dish-name-error')?.textContent).toContain('El nombre es obligatorio')
+      expect(el.querySelector('#dish-price-error')?.textContent).toContain('El precio debe ser mayor que 0')
+      expect(name.getAttribute('aria-invalid')).toBe('true')
+      expect(name.getAttribute('aria-describedby')).toBe('dish-name-error')
+      expect(price.getAttribute('aria-invalid')).toBe('true')
+      expect(price.getAttribute('aria-describedby')).toBe('dish-price-error')
+    })
+
+    it('limpia el error de un campo al corregirlo', async () => {
+      const { fixture, el, submit } = await setup()
+      await submit()
+      const name = el.querySelector<HTMLInputElement>('#dish-name')!
+      name.value = 'Paella'
+      name.dispatchEvent(new Event('input'))
+      await fixture.whenStable()
+      fixture.detectChanges()
+      expect(el.querySelector('#dish-name-error')).toBeNull()
+      expect(name.hasAttribute('aria-invalid')).toBe(false)
+      expect(el.querySelector('#dish-price-error')).not.toBeNull()
+    })
+
+    it('con datos válidos no hay errores y se llama al store', async () => {
+      const { fixture, create, el, submit } = await setup()
+      fixture.componentInstance.form.name = 'Paella'
+      fixture.componentInstance.form.price = 12
+      await submit()
+      expect(create).toHaveBeenCalledTimes(1)
+      expect(el.querySelector('.field-error')).toBeNull()
     })
   })
 })
