@@ -78,10 +78,14 @@ textarea.form-control {
   border: none;
   background: transparent;
   color: var(--text-muted);
+  min-width: 24px;
+  min-height: 24px;
   padding: 2px;
   border-radius: 50%;
   transition: all var(--transition);
   display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .chip-remove:hover {
@@ -145,7 +149,7 @@ select.form-control {
 
 .field-error {
   font-size: 13px;
-  color: var(--red);
+  color: var(--error-text);
 }
 
 .form-control[aria-invalid='true'] {

@@ -133,7 +133,7 @@ Hacer que el formulario de creación/edición de platos de `web-admin` cumpla WC
 
 ### Tarea 11: Contraste y tamaño de objetivos (1.4.3, 1.4.11, 2.5.8)
 
-- [ ] **Hecha**
+- [x] **Hecha**
 - **Archivos**: `packages/web-admin/src/styles.css`, `dish-form.component.css`, test de contraste junto a los estilos
 - **Test (rojo)**: un test calcula el contraste de las parejas de tokens usadas por el formulario (texto secundario, muted/placeholder, rojo de error sobre `--bg-card`, borde de control sobre fondo) y exige ≥ 4.5:1 para texto y ≥ 3:1 para bordes/iconos; comprueba que `.chip-remove` y los botones pequeños miden ≥ 24×24 px (padding/min-size).
 - **Cambio (verde)**: ajustar los valores de `--text-muted`, `--red` (o un token `--error-text`) y `--border-color` de controles, y dar `min-width/min-height` a `.chip-remove` y `.btn-sm`.
