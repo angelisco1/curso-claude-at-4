@@ -151,3 +151,13 @@ select.form-control {
 .form-control[aria-invalid='true'] {
   border-color: var(--red);
 }
+
+.summary-title {
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+
+#error-summary ul {
+  padding-left: 20px;
+}

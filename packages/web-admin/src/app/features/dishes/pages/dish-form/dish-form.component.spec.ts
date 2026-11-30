@@ -204,4 +204,41 @@ describe('DishFormComponent', () => {
       expect(el.querySelector('.field-error')).toBeNull()
     })
   })
+
+  describe('resumen de errores', () => {
+    async function invalid() {
+      const fixture = await createComponent()
+      vi.spyOn(TestBed.inject(DishStore), 'create').mockResolvedValue()
+      const el = fixture.nativeElement as HTMLElement
+      el.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }))
+      await fixture.whenStable()
+      fixture.detectChanges()
+      await fixture.whenStable()
+      return { fixture, el }
+    }
+
+    it('tras un envío inválido el foco pasa al resumen con enlaces a cada campo', async () => {
+      const { el } = await invalid()
+      const summary = el.querySelector<HTMLElement>('#error-summary')!
+      expect(document.activeElement).toBe(summary)
+      expect(summary.getAttribute('tabindex')).toBe('-1')
+      expect(summary.textContent).toContain('Hay 2 errores en el formulario')
+      const links = Array.from(summary.querySelectorAll('a'))
+      expect(links.map(l => l.getAttribute('href'))).toEqual(['#dish-name', '#dish-price'])
+    })
+
+    it('activar un enlace del resumen mueve el foco al campo', async () => {
+      const { el } = await invalid()
+      el.querySelector<HTMLAnchorElement>('#error-summary a')!.click()
+      expect(document.activeElement).toBe(el.querySelector('#dish-name'))
+    })
+
+    it('el error de la API se muestra con role="alert"', async () => {
+      const { fixture, el } = await invalid()
+      fixture.componentInstance.error.set('Error al guardar el plato.')
+      fixture.detectChanges()
+      const alert = el.querySelector('[role="alert"]')
+      expect(alert?.textContent).toContain('Error al guardar el plato.')
+    })
+  })
 })

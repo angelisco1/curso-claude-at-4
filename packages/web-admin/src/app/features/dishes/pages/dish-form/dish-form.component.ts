@@ -1,4 +1,4 @@
-import { Component, inject, OnInit, signal } from '@angular/core'
+import { afterNextRender, Component, computed, ElementRef, inject, Injector, OnInit, signal, viewChild } from '@angular/core'
 import { FormsModule } from '@angular/forms'
 import { ActivatedRoute, Router, RouterLink } from '@angular/router'
 import { LucideAngularModule } from 'lucide-angular'
@@ -31,6 +31,30 @@ export class DishFormComponent implements OnInit {
   error = signal<string | null>(null)
 
   fieldErrors = signal<FieldErrors>({})
+  private readonly injector = inject(Injector)
+  private readonly errorSummary = viewChild<ElementRef<HTMLElement>>('errorSummary')
+
+  private static readonly FIELD_IDS: Record<keyof FieldErrors, string> = {
+    name: 'dish-name',
+    price: 'dish-price'
+  }
+
+  errorList = computed(() =>
+    (Object.keys(this.fieldErrors()) as (keyof FieldErrors)[]).map(field => ({
+      fieldId: DishFormComponent.FIELD_IDS[field],
+      message: this.fieldErrors()[field]!
+    }))
+  )
+
+  get summaryTitle(): string {
+    const n = this.errorList().length
+    return n === 1 ? 'Hay 1 error en el formulario' : `Hay ${n} errores en el formulario`
+  }
+
+  focusField(event: Event, fieldId: string): void {
+    event.preventDefault()
+    document.getElementById(fieldId)?.focus()
+  }
 
   categories: DishCategory[] = ['entrante', 'principal', 'postre', 'bebida']
 
@@ -138,7 +162,10 @@ export class DishFormComponent implements OnInit {
 
   async onSubmit(): Promise<void> {
     this.error.set(null)
-    if (!this.validate()) return
+    if (!this.validate()) {
+      afterNextRender(() => this.errorSummary()?.nativeElement.focus(), { injector: this.injector })
+      return
+    }
     this.loading.set(true)
     try {
       if (this.isEditing && this.dishId) {

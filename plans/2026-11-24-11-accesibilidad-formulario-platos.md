@@ -101,7 +101,7 @@ Hacer que el formulario de creación/edición de platos de `web-admin` cumpla WC
 
 ### Tarea 7: Resumen de errores con foco y alerta general
 
-- [ ] **Hecha**
+- [x] **Hecha**
 - **Archivos**: `dish-form.component.ts`, `dish-form.component.html`, `dish-form.component.spec.ts`
 - **Test (rojo)**: tras un envío inválido el foco pasa a un resumen (`role="alert"` o contenedor con `tabindex=-1` y título "Hay N errores en el formulario") que enumera enlaces a cada campo erróneo; activar un enlace mueve el foco al campo. El error de API (`error()`) se muestra con `role="alert"`.
 - **Cambio (verde)**: añadir el bloque de resumen, referencia (`viewChild`) para enfocarlo tras validar y manejo del enlace para enfocar el campo; añadir `role="alert"` al `alert-error` existente.

@@ -9,7 +9,18 @@
   </div>
 
   @if (error()) {
-    <div class="alert-error">{{ error() }}</div>
+    <div class="alert-error" role="alert">{{ error() }}</div>
+  }
+
+  @if (errorList().length > 0) {
+    <div class="alert-error" id="error-summary" #errorSummary tabindex="-1" role="group" aria-labelledby="error-summary-title">
+      <h2 id="error-summary-title" class="summary-title">{{ summaryTitle }}</h2>
+      <ul>
+        @for (e of errorList(); track e.fieldId) {
+          <li><a [href]="'#' + e.fieldId" (click)="focusField($event, e.fieldId)">{{ e.message }}</a></li>
+        }
+      </ul>
+    </div>
   }
 
   <form class="card form-card" novalidate (ngSubmit)="onSubmit()">
