@@ -7,3 +7,8 @@ dist/
 .env.*
 .DS_Store
 .claude/settings.local.json
+
+# Playwright
+packages/web-admin/e2e/.artifacts/
+packages/web-admin/playwright-report/
+packages/web-admin/test-results/

@@ -12,6 +12,7 @@
     "dev:clientes": "npm run start -w @resttek/web-clientes",
     "test": "npm run test -w @resttek/api",
     "seed": "npm run seed -w @resttek/api",
-    "test:admin": "npm run test -w @resttek/web-admin"
+    "test:admin": "npm run test -w @resttek/web-admin",
+    "e2e": "npm run e2e -w @resttek/web-admin"
   }
 }

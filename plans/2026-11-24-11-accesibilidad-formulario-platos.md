@@ -141,7 +141,7 @@ Hacer que el formulario de creación/edición de platos de `web-admin` cumpla WC
 
 ### Tarea 12: Instalar y configurar Playwright
 
-- [ ] **Hecha**
+- [x] **Hecha**
 - **Archivos**: `packages/web-admin/package.json`, nuevo `packages/web-admin/playwright.config.ts`, `.gitignore`, `package.json` (raíz)
 - **Test (rojo)**: un spec smoke de Playwright abre `http://localhost:4200/login` y comprueba que carga el título "RestTek". Falla porque Playwright no está instalado/configurado.
 - **Cambio (verde)**: añadir `@playwright/test` como devDependency de web-admin, descargar Chromium, crear la configuración con `webServer` (levanta la API en :3000 con seed y web-admin en :4200 si no están arrancados), `video: 'on'` con tamaño 1280×720 y salida en una carpeta de artefactos ignorada por git; script `e2e` en web-admin y en la raíz.
