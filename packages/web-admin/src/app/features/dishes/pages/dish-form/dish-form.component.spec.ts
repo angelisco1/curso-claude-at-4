@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing'
 import { provideRouter } from '@angular/router'
 import { provideHttpClient } from '@angular/common/http'
-import { provideHttpClientTesting } from '@angular/common/http/testing'
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing'
 import { provideZonelessChangeDetection } from '@angular/core'
 import { LucideAngularModule, ChevronLeft, Plus, Trash2 } from 'lucide-angular'
 import { DishFormComponent } from './dish-form.component'
@@ -20,6 +20,20 @@ async function createComponent() {
   fixture.detectChanges()
   await fixture.whenStable()
   return fixture
+}
+
+const INGREDIENTS = [
+  { id: 'i1', name: 'Tomate', unit: 'kg' },
+  { id: 'i2', name: 'Queso', unit: 'g' }
+]
+
+async function loadIngredients(fixture: Awaited<ReturnType<typeof createComponent>>) {
+  const http = TestBed.inject(HttpTestingController)
+  const done = fixture.componentInstance.ingredientStore.loadByRestaurant('r1')
+  http.expectOne(r => r.url.endsWith('/restaurants/r1/ingredients')).flush(INGREDIENTS)
+  await done
+  fixture.detectChanges()
+  await fixture.whenStable()
 }
 
 describe('DishFormComponent', () => {
@@ -82,6 +96,21 @@ describe('DishFormComponent', () => {
       const form: HTMLFormElement = fixture.nativeElement.querySelector('form')
       form.dispatchEvent(new Event('submit', { cancelable: true }))
       expect(spy).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  describe('nombres accesibles', () => {
+    it('enlace volver, añadir y quitar tienen nombre y los iconos están ocultos', async () => {
+      const fixture = await createComponent()
+      fixture.componentInstance.form.ingredients = [{ ingredientId: 'i1', quantity: 2 }]
+      await loadIngredients(fixture)
+      const el: HTMLElement = fixture.nativeElement
+      expect(el.querySelector('a.back-link')?.getAttribute('aria-label')).toBe('Volver a la lista de platos')
+      expect(el.querySelector('.add-ingredient-row button')?.getAttribute('aria-label')).toBe('Añadir ingrediente')
+      expect(el.querySelector('.ingredient-chip button')?.getAttribute('aria-label')).toBe('Quitar Tomate (kg)')
+      const icons = Array.from(el.querySelectorAll('lucide-icon'))
+      expect(icons.length).toBeGreaterThan(0)
+      icons.forEach(i => expect(i.getAttribute('aria-hidden')).toBe('true'))
     })
   })
 })

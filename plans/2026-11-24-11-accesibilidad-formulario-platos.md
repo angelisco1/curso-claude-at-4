@@ -77,7 +77,7 @@ Hacer que el formulario de creación/edición de platos de `web-admin` cumpla WC
 
 ### Tarea 4: Nombres accesibles de iconos y botones de icono
 
-- [ ] **Hecha**
+- [x] **Hecha**
 - **Archivos**: `dish-form.component.html`, `dish-form.component.spec.ts`
 - **Test (rojo)**: el enlace de volver tiene nombre accesible "Volver a la lista de platos"; el botón añadir tiene nombre "Añadir ingrediente"; cada botón de quitar tiene nombre "Quitar <nombre del ingrediente>"; los iconos de Lucide están ocultos (`aria-hidden="true"`).
 - **Cambio (verde)**: añadir `aria-label` a los controles de solo icono y `aria-hidden` a los `lucide-icon` decorativos.
