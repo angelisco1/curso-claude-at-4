@@ -5,7 +5,7 @@
 | Issue | #11 |
 | Tipo | feature |
 | Fecha | 2026-11-24 |
-| Estado | En curso |
+| Estado | Completado |
 | Rama sugerida | feature/11-accesibilidad-formulario-platos |
 
 ## Objetivo
@@ -173,14 +173,14 @@ Hacer que el formulario de creación/edición de platos de `web-admin` cumpla WC
 
 ## Criterios de aceptación
 
-- [ ] El formulario se completa y se envía solo con teclado (Tab, Shift+Tab, Enter, Espacio, flechas en `select`), sin trampas de foco (2.1.1, 2.1.2).
-- [ ] El orden de tabulación coincide con el orden visual y lógico, sin `tabindex` positivos (2.4.3).
-- [ ] El foco es siempre visible con contorno ≥ 2 px y contraste ≥ 3:1, y no queda oculto por otros elementos (2.4.7, 2.4.11, 2.4.13).
-- [ ] Todos los campos tienen etiqueta asociada; los botones e iconos tienen nombre accesible (1.3.1, 3.3.2, 4.1.2).
-- [ ] Los errores se identifican con texto, se asocian al campo y se resumen con foco, y los cambios de estado (ingrediente añadido/quitado, guardando) se anuncian (3.3.1, 4.1.3).
-- [ ] Contraste de texto ≥ 4.5:1, de bordes/iconos ≥ 3:1 y objetivos ≥ 24×24 px (1.4.3, 1.4.11, 2.5.8).
-- [ ] Existe el vídeo `packages/web-admin/e2e/videos/dish-form-keyboard.webm`, generado por Playwright usando solo el teclado con pequeño delay entre acciones, que muestra: guardar con datos incorrectos (errores visibles), añadir y eliminar un ingrediente, y rellenar con datos correctos y guardar el plato.
-- [ ] `npm test`, `npm run test -w @resttek/web-admin`, `npm run e2e -w @resttek/web-admin` y `npm run build -w @resttek/web-admin` pasan.
+- [x] El formulario se completa y se envía solo con teclado (Tab, Shift+Tab, Enter, Espacio, flechas en `select`), sin trampas de foco (2.1.1, 2.1.2).
+- [x] El orden de tabulación coincide con el orden visual y lógico, sin `tabindex` positivos (2.4.3).
+- [x] El foco es siempre visible con contorno ≥ 2 px y contraste ≥ 3:1, y no queda oculto por otros elementos (2.4.7, 2.4.11, 2.4.13).
+- [x] Todos los campos tienen etiqueta asociada; los botones e iconos tienen nombre accesible (1.3.1, 3.3.2, 4.1.2).
+- [x] Los errores se identifican con texto, se asocian al campo y se resumen con foco, y los cambios de estado (ingrediente añadido/quitado, guardando) se anuncian (3.3.1, 4.1.3).
+- [x] Contraste de texto ≥ 4.5:1, de bordes/iconos ≥ 3:1 y objetivos ≥ 24×24 px (1.4.3, 1.4.11, 2.5.8).
+- [x] Existe el vídeo `packages/web-admin/e2e/videos/dish-form-keyboard.webm`, generado por Playwright usando solo el teclado con pequeño delay entre acciones, que muestra: guardar con datos incorrectos (errores visibles), añadir y eliminar un ingrediente, y rellenar con datos correctos y guardar el plato.
+- [x] `npm test`, `npm run test -w @resttek/web-admin`, `npm run e2e -w @resttek/web-admin` y `npm run build -w @resttek/web-admin` pasan.
 
 ## Decisiones tomadas
 
@@ -195,6 +195,9 @@ Hacer que el formulario de creación/edición de platos de `web-admin` cumpla WC
 | 7 | El E2E usa la API real con datos seed en lugar de mocks de red | El vídeo debe mostrar un guardado real; seed es idempotente. |
 | 8 | Guardar no se deshabilita con `disabled` durante la carga, sino `aria-disabled` | Evita perder el foco del teclado al enviar (2.4.3). |
 | 9 | Los tests de contraste y de foco se hacen sobre los tokens CSS en un test propio | No hay linter ni herramienta de a11y configurada; un cálculo sencillo evita añadir dependencias pesadas. |
+| 11 | `.css?raw` no sirve para leer estilos en los tests (el builder lo trata como asset); se usa `node:fs` y `"node"` en `tsconfig.spec.json`. `include: src/**/*.spec.ts` en el target `test` para que no recoja los specs de Playwright | Detalles de infraestructura de test surgidos al implementar |
+| 12 | Tokens nuevos `--border-control` (bordes de controles) y `--error-text`; `--border-color` global no se toca | Evita alterar tarjetas y tablas fuera del alcance |
+| 13 | Añadir ingrediente duplicado muestra el error "Este ingrediente ya está añadido" | Antes se ignoraba en silencio (3.3.1) |
 | 10 | Un plan con tareas de producto y de infraestructura de test en el mismo archivo | El vídeo es criterio de aceptación de la funcionalidad, no un entregable aparte. |
 
 ## Dudas abiertas
