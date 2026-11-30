@@ -42,13 +42,6 @@ textarea.form-control {
   border-top: 1px solid var(--border-color);
 }
 
-.ingredients-section h3 {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--text-primary);
-  margin-bottom: 14px;
-}
-
 .ingredient-chips {
   display: flex;
   flex-wrap: wrap;
@@ -113,19 +106,19 @@ select.form-control {
   padding-right: 32px;
 }
 
-.fake-title {
+.header-back h1 {
   font-size: 22px;
   font-weight: 600;
   color: var(--text-primary);
 }
 
-.fake-label {
+.field-label {
   font-size: 13px;
   font-weight: 500;
   color: var(--text-secondary);
 }
 
-.fake-subtitle {
+.ingredients-section h2 {
   font-size: 14px;
   font-weight: 600;
   color: var(--text-primary);

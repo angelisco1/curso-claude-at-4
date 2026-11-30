@@ -61,7 +61,7 @@ Hacer que el formulario de creación/edición de platos de `web-admin` cumpla WC
 
 ### Tarea 2: Estructura semántica y etiquetas asociadas
 
-- [ ] **Hecha**
+- [x] **Hecha**
 - **Archivos**: `dish-form.component.html`, `dish-form.component.css`, `dish-form.component.spec.ts`
 - **Test (rojo)**: el formulario contiene un `<form>`, un `h1` con el título de la página y cada campo (nombre, precio, categoría, disponible, descripción) es localizable por su etiqueta (`getByLabel` equivalente / `label[for]` coincidente con `id` del control). Falla porque hoy son `div.fake-label`.
 - **Cambio (verde)**: envolver en `<form>` (con `novalidate`), sustituir `fake-title` por `h1` y `fake-subtitle` por `h2`, `fake-label` por `<label for>` con `id` únicos en los controles; mover estilos de `fake-*` a los selectores semánticos. Indicar "(obligatorio)" en el texto de la etiqueta de nombre y precio (3.3.2).
