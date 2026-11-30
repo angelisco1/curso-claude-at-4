@@ -8,6 +8,7 @@ import { DishService } from '../../services/dish.service'
 import { IngredientStore } from '../../../ingredients/store/ingredient.store'
 import type { CreateDishDto, DishCategory } from '../../models/dish.model'
 
+export type IngredientErrors = Partial<Record<'ingredient' | 'quantity', string>>
 export type FieldErrors = Partial<Record<'name' | 'price', string>>
 
 @Component({
@@ -31,6 +32,9 @@ export class DishFormComponent implements OnInit {
   error = signal<string | null>(null)
 
   fieldErrors = signal<FieldErrors>({})
+  ingredientErrors = signal<IngredientErrors>({})
+  statusMessage = signal('')
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef)
   private readonly injector = inject(Injector)
   private readonly errorSummary = viewChild<ElementRef<HTMLElement>>('errorSummary')
 
@@ -123,20 +127,50 @@ export class DishFormComponent implements OnInit {
   }
 
   addIngredient(): void {
-    if (!this.newIngredientId || this.newIngredientQty <= 0) return
-    const exists = this.form.ingredients.find(i => i.ingredientId === this.newIngredientId)
-    if (exists) return
+    const errors: IngredientErrors = {}
+    if (!this.newIngredientId) errors.ingredient = 'Selecciona un ingrediente'
+    else if (this.form.ingredients.some(i => i.ingredientId === this.newIngredientId)) {
+      errors.ingredient = 'Este ingrediente ya está añadido'
+    }
+    if (!(this.newIngredientQty > 0)) errors.quantity = 'La cantidad debe ser mayor que 0'
+    this.ingredientErrors.set(errors)
+    if (errors.ingredient || errors.quantity) return
 
+    const id = this.newIngredientId
     this.form.ingredients = [
       ...this.form.ingredients,
-      { ingredientId: this.newIngredientId, quantity: this.newIngredientQty }
+      { ingredientId: id, quantity: this.newIngredientQty }
     ]
     this.newIngredientId = ''
     this.newIngredientQty = 1
+    this.statusMessage.set(`Ingrediente ${this.getIngredientLabel(id)} añadido`)
+    this.focusAfterRender(() => document.getElementById('dish-ingredient'))
   }
 
   removeIngredient(ingredientId: string): void {
+    const index = this.form.ingredients.findIndex(i => i.ingredientId === ingredientId)
+    this.statusMessage.set(`Ingrediente ${this.getIngredientLabel(ingredientId)} quitado`)
     this.form.ingredients = this.form.ingredients.filter(i => i.ingredientId !== ingredientId)
+    this.focusAfterRender(() => {
+      const buttons = this.host.nativeElement.querySelectorAll<HTMLElement>('.chip-remove')
+      return buttons[Math.min(index, buttons.length - 1)] ?? document.getElementById('dish-ingredient')
+    })
+  }
+
+  clearIngredientError(field: keyof IngredientErrors): void {
+    if (!this.ingredientErrors()[field]) return
+    this.ingredientErrors.update(errors => {
+      const { [field]: _removed, ...rest } = errors
+      return rest
+    })
+  }
+
+  private focusAfterRender(target: () => HTMLElement | null): void {
+    afterNextRender(() => target()?.focus(), { injector: this.injector })
+  }
+
+  private getIngredientLabel(ingredientId: string): string {
+    return this.ingredientStore.ingredients().find(i => i.id === ingredientId)?.name ?? ingredientId
   }
 
   getIngredientName(ingredientId: string): string {

@@ -241,4 +241,71 @@ describe('DishFormComponent', () => {
       expect(alert?.textContent).toContain('Error al guardar el plato.')
     })
   })
+
+  describe('añadir y quitar ingredientes', () => {
+    async function ready(existing: { ingredientId: string, quantity: number }[] = []) {
+      const fixture = await createComponent()
+      fixture.componentInstance.form.ingredients = existing
+      await loadIngredients(fixture)
+      const el = fixture.nativeElement as HTMLElement
+      const settle = async () => {
+        await fixture.whenStable()
+        fixture.detectChanges()
+        await fixture.whenStable()
+      }
+      const click = async (selector: string) => {
+        el.querySelector<HTMLElement>(selector)!.click()
+        await settle()
+      }
+      return { fixture, el, click }
+    }
+
+    it('añadir sin ingrediente seleccionado muestra un error asociado y no añade', async () => {
+      const { fixture, el, click } = await ready()
+      await click('.add-ingredient-row button')
+      expect(fixture.componentInstance.form.ingredients.length).toBe(0)
+      const select = el.querySelector('#dish-ingredient')!
+      expect(select.getAttribute('aria-invalid')).toBe('true')
+      expect(select.getAttribute('aria-describedby')).toBe('dish-ingredient-error')
+      expect(el.querySelector('#dish-ingredient-error')?.textContent).toContain('Selecciona un ingrediente')
+    })
+
+    it('añadir con cantidad ≤ 0 muestra un error asociado y no añade', async () => {
+      const { fixture, el, click } = await ready()
+      fixture.componentInstance.newIngredientId = 'i1'
+      fixture.componentInstance.newIngredientQty = 0
+      await click('.add-ingredient-row button')
+      expect(fixture.componentInstance.form.ingredients.length).toBe(0)
+      const qty = el.querySelector('#dish-ingredient-qty')!
+      expect(qty.getAttribute('aria-invalid')).toBe('true')
+      expect(qty.getAttribute('aria-describedby')).toBe('dish-ingredient-qty-error')
+      expect(el.querySelector('#dish-ingredient-qty-error')?.textContent).toContain('La cantidad debe ser mayor que 0')
+    })
+
+    it('añadir uno válido lo lista, limpia, enfoca el select y lo anuncia', async () => {
+      const { fixture, el, click } = await ready()
+      fixture.componentInstance.newIngredientId = 'i1'
+      fixture.componentInstance.newIngredientQty = 3
+      await click('.add-ingredient-row button')
+      expect(el.querySelectorAll('.ingredient-chip').length).toBe(1)
+      expect(fixture.componentInstance.newIngredientId).toBe('')
+      expect(document.activeElement).toBe(el.querySelector('#dish-ingredient'))
+      expect(el.querySelector('[aria-live="polite"]')?.textContent).toContain('Ingrediente Tomate añadido')
+    })
+
+    it('quitar uno lo elimina, anuncia y enfoca el siguiente botón de quitar', async () => {
+      const { el, click } = await ready([{ ingredientId: 'i1', quantity: 1 }, { ingredientId: 'i2', quantity: 1 }])
+      await click('.ingredient-chip button')
+      expect(el.querySelectorAll('.ingredient-chip').length).toBe(1)
+      expect(el.querySelector('[aria-live="polite"]')?.textContent).toContain('Ingrediente Tomate quitado')
+      expect(document.activeElement).toBe(el.querySelector('.ingredient-chip button'))
+    })
+
+    it('quitar el último enfoca el select de ingrediente', async () => {
+      const { el, click } = await ready([{ ingredientId: 'i1', quantity: 1 }])
+      await click('.ingredient-chip button')
+      expect(el.querySelectorAll('.ingredient-chip').length).toBe(0)
+      expect(document.activeElement).toBe(el.querySelector('#dish-ingredient'))
+    })
+  })
 })

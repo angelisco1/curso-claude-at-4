@@ -109,7 +109,7 @@ Hacer que el formulario de creación/edición de platos de `web-admin` cumpla WC
 
 ### Tarea 8: Validación y anuncios al añadir/quitar ingredientes
 
-- [ ] **Hecha**
+- [x] **Hecha**
 - **Archivos**: `dish-form.component.ts`, `dish-form.component.html`, `dish-form.component.spec.ts`
 - **Test (rojo)**: añadir sin ingrediente seleccionado o con cantidad ≤ 0 muestra un error asociado al control y no añade; añadir uno válido lo lista, limpia los campos, devuelve el foco al select de ingrediente y actualiza una región `aria-live="polite"` ("Ingrediente X añadido"); quitar uno lo elimina, anuncia "Ingrediente X quitado" y mueve el foco al siguiente botón de quitar o, si no quedan, al select.
 - **Cambio (verde)**: añadir mensajes de error para el alta, signal de mensaje de estado, región live visualmente oculta y manejo de foco tras añadir/quitar (necesario porque el elemento quitado desaparece del DOM, 2.4.3).

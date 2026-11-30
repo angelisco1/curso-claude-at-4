@@ -8,6 +8,8 @@
     </div>
   </div>
 
+  <div class="sr-only" aria-live="polite" aria-atomic="true">{{ statusMessage() }}</div>
+
   @if (error()) {
     <div class="alert-error" role="alert">{{ error() }}</div>
   }
@@ -83,16 +85,22 @@
       <div class="add-ingredient-row">
         <div class="form-group grow">
           <label class="field-label" for="dish-ingredient">Ingrediente</label>
-          <select id="dish-ingredient" class="form-control" [(ngModel)]="newIngredientId" name="newIngredientId">
+          <select id="dish-ingredient" class="form-control" [(ngModel)]="newIngredientId" (ngModelChange)="clearIngredientError('ingredient')" name="newIngredientId" [attr.aria-invalid]="ingredientErrors().ingredient ? 'true' : null" [attr.aria-describedby]="ingredientErrors().ingredient ? 'dish-ingredient-error' : null">
             <option value="">Seleccionar ingrediente</option>
             @for (i of ingredientStore.ingredients(); track i.id) {
               <option [value]="i.id">{{ i.name }} ({{ i.unit }})</option>
             }
           </select>
+          @if (ingredientErrors().ingredient) {
+            <p class="field-error" id="dish-ingredient-error">{{ ingredientErrors().ingredient }}</p>
+          }
         </div>
         <div class="form-group">
           <label class="field-label" for="dish-ingredient-qty">Cantidad</label>
-          <input id="dish-ingredient-qty" type="number" class="form-control qty-input" [(ngModel)]="newIngredientQty" name="newIngredientQty" />
+          <input id="dish-ingredient-qty" type="number" class="form-control qty-input" [(ngModel)]="newIngredientQty" (ngModelChange)="clearIngredientError('quantity')" name="newIngredientQty" [attr.aria-invalid]="ingredientErrors().quantity ? 'true' : null" [attr.aria-describedby]="ingredientErrors().quantity ? 'dish-ingredient-qty-error' : null" />
+          @if (ingredientErrors().quantity) {
+            <p class="field-error" id="dish-ingredient-qty-error">{{ ingredientErrors().quantity }}</p>
+          }
         </div>
         <button type="button" class="btn btn-secondary btn-sm" aria-label="Añadir ingrediente" (click)="addIngredient()">
           <lucide-icon aria-hidden="true" name="plus" [size]="14"></lucide-icon>
