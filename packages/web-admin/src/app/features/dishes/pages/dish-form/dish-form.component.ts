@@ -195,6 +195,7 @@ export class DishFormComponent implements OnInit {
   }
 
   async onSubmit(): Promise<void> {
+    if (this.loading()) return
     this.error.set(null)
     if (!this.validate()) {
       afterNextRender(() => this.errorSummary()?.nativeElement.focus(), { injector: this.injector })

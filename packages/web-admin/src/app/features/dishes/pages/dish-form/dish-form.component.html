@@ -25,7 +25,7 @@
     </div>
   }
 
-  <form class="card form-card" novalidate (ngSubmit)="onSubmit()">
+  <form class="card form-card" novalidate [attr.aria-busy]="loading() ? 'true' : null" (ngSubmit)="onSubmit()">
     <div class="form-grid">
       <div class="form-group">
         <label class="field-label" for="dish-name">Nombre del plato (obligatorio)</label>

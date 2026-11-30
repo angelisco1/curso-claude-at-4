@@ -308,4 +308,25 @@ describe('DishFormComponent', () => {
       expect(document.activeElement).toBe(el.querySelector('#dish-ingredient'))
     })
   })
+
+  describe('estado de guardado', () => {
+    it('mientras carga: aria-busy, "Guardando...", sin disabled y sin doble envío', async () => {
+      const fixture = await createComponent()
+      const create = vi.spyOn(TestBed.inject(DishStore), 'create').mockResolvedValue()
+      fixture.componentInstance.form.name = 'Paella'
+      fixture.componentInstance.form.price = 12
+      fixture.componentInstance.loading.set(true)
+      fixture.detectChanges()
+      const el = fixture.nativeElement as HTMLElement
+      expect(el.querySelector('form')?.getAttribute('aria-busy')).toBe('true')
+      const button = el.querySelector<HTMLButtonElement>('button[type="submit"]')!
+      expect(button.textContent).toContain('Guardando...')
+      expect(button.disabled).toBe(false)
+      expect(button.getAttribute('aria-disabled')).toBe('true')
+      button.focus()
+      expect(document.activeElement).toBe(button)
+      await fixture.componentInstance.onSubmit()
+      expect(create).not.toHaveBeenCalled()
+    })
+  })
 })

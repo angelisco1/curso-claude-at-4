@@ -117,7 +117,7 @@ Hacer que el formulario de creación/edición de platos de `web-admin` cumpla WC
 
 ### Tarea 9: Estado de carga/guardado accesible
 
-- [ ] **Hecha**
+- [x] **Hecha**
 - **Archivos**: `dish-form.component.html`, `dish-form.component.spec.ts`
 - **Test (rojo)**: mientras `loading()` es true el formulario tiene `aria-busy="true"` y el botón guardar muestra "Guardando..." sin perder el foco, y un segundo envío es ignorado.
 - **Cambio (verde)**: añadir `aria-busy` al form, `aria-disabled` al botón guardar y guarda defensiva en `onSubmit` contra doble envío.
