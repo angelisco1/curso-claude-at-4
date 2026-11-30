@@ -53,4 +53,35 @@ describe('DishFormComponent', () => {
       expect(control?.tagName).toBe(tag)
     })
   })
+
+  describe('controles operables con teclado', () => {
+    async function withIngredient() {
+      const fixture = await createComponent()
+      fixture.componentInstance.form.ingredients = [{ ingredientId: 'i1', quantity: 2 }]
+      fixture.detectChanges()
+      return fixture
+    }
+
+    it('Guardar es button submit, Cancelar es un enlace, añadir y quitar son button', async () => {
+      const el: HTMLElement = (await withIngredient()).nativeElement
+      const buttons = Array.from(el.querySelectorAll('button'))
+      const guardar = buttons.find(b => b.textContent?.includes('Guardar'))
+      expect(guardar?.type).toBe('submit')
+      const cancelar = Array.from(el.querySelectorAll('a')).find(a => a.textContent?.includes('Cancelar'))
+      expect(cancelar?.hasAttribute('href')).toBe(true)
+      const add = el.querySelector<HTMLButtonElement>('.add-ingredient-row button')
+      expect(add?.type).toBe('button')
+      const remove = el.querySelector<HTMLButtonElement>('.ingredient-chip button')
+      expect(remove?.type).toBe('button')
+      expect(el.querySelector('div[class*="btn"], div.chip-remove')).toBeNull()
+    })
+
+    it('el submit del form (Enter en un campo) llama a onSubmit', async () => {
+      const fixture = await withIngredient()
+      const spy = vi.spyOn(fixture.componentInstance, 'onSubmit').mockResolvedValue()
+      const form: HTMLFormElement = fixture.nativeElement.querySelector('form')
+      form.dispatchEvent(new Event('submit', { cancelable: true }))
+      expect(spy).toHaveBeenCalledTimes(1)
+    })
+  })
 })

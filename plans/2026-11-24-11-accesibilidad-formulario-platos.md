@@ -69,7 +69,7 @@ Hacer que el formulario de creación/edición de platos de `web-admin` cumpla WC
 
 ### Tarea 3: Controles operables con teclado (botones reales)
 
-- [ ] **Hecha**
+- [x] **Hecha**
 - **Archivos**: `dish-form.component.html`, `dish-form.component.ts`, `dish-form.component.spec.ts`
 - **Test (rojo)**: Guardar es `button type=submit`, Cancelar es un enlace (`a` con `routerLink`), añadir y quitar ingrediente son `button type=button`; el submit del `<form>` (Enter en un campo) llama a `onSubmit`. Falla porque son `div` con `(click)`.
 - **Cambio (verde)**: convertir los `div.btn` en `button`/`a` reales; el submit pasa a `(ngSubmit)` del form y se retira el `(click)` de Guardar; el botón guardar queda `disabled` solo mediante `aria-disabled`/`aria-busy` mientras carga (no usar `disabled` para no perder el foco).

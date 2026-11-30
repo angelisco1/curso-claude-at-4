@@ -12,7 +12,7 @@
     <div class="alert-error">{{ error() }}</div>
   }
 
-  <form class="card form-card" novalidate>
+  <form class="card form-card" novalidate (ngSubmit)="onSubmit()">
     <div class="form-grid">
       <div class="form-group">
         <label class="field-label" for="dish-name">Nombre del plato (obligatorio)</label>
@@ -55,9 +55,9 @@
           @for (ing of form.ingredients; track ing.ingredientId) {
             <div class="ingredient-chip">
               <span>{{ getIngredientName(ing.ingredientId) }} — {{ ing.quantity }}</span>
-              <div class="chip-remove" (click)="removeIngredient(ing.ingredientId)">
+              <button type="button" class="chip-remove" (click)="removeIngredient(ing.ingredientId)">
                 <lucide-icon name="trash-2" [size]="12"></lucide-icon>
-              </div>
+              </button>
             </div>
           }
         </div>
@@ -71,21 +71,21 @@
           }
         </select>
         <input type="number" class="form-control qty-input" [(ngModel)]="newIngredientQty" name="newIngredientQty" placeholder="Cant." />
-        <div class="btn btn-secondary btn-sm" (click)="addIngredient()">
+        <button type="button" class="btn btn-secondary btn-sm" (click)="addIngredient()">
           <lucide-icon name="plus" [size]="14"></lucide-icon>
-        </div>
+        </button>
       </div>
     </div>
 
     <div class="form-actions">
-      <div class="btn btn-secondary" [routerLink]="listUrl">Cancelar</div>
-      <div class="btn btn-primary" (click)="onSubmit()">
+      <a class="btn btn-secondary" [routerLink]="listUrl">Cancelar</a>
+      <button type="submit" class="btn btn-primary" [attr.aria-disabled]="loading() ? 'true' : null">
         @if (loading()) {
           Guardando...
         } @else {
           Guardar
         }
-      </div>
+      </button>
     </div>
   </form>
 </div>
