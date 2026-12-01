@@ -15,6 +15,7 @@
     "test:admin": "npm run test -w @resttek/web-admin",
     "test:empleados": "npm run test -w @resttek/web-empleados",
     "test:clientes": "npm run test -w @resttek/web-clientes",
-    "e2e": "npm run e2e -w @resttek/web-admin"
+    "e2e": "npm run e2e -w @resttek/web-admin",
+    "e2e:clientes": "npm run e2e -w @resttek/web-clientes"
   }
 }

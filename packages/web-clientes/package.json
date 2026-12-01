@@ -6,7 +6,8 @@
     "start": "ng serve --proxy-config proxy.conf.json",
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
-    "test": "ng test --watch=false"
+    "test": "ng test --watch=false",
+    "e2e": "playwright test"
   },
   "private": true,
   "packageManager": "npm@11.6.2",
@@ -29,6 +30,7 @@
     "prettier": "^3.8.1",
     "typescript": "~5.9.2",
     "jsdom": "^31.0.1",
-    "vitest": "^4.1.12"
+    "vitest": "^4.1.12",
+    "@playwright/test": "^1.65.1"
   }
 }
