@@ -70,3 +70,26 @@
   background: var(--yellow-glow);
   color: var(--yellow);
 }
+
+.table-orders {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 0;
+}
+
+.order-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 14px;
+}
+
+
+
+
+.no-orders {
+  color: var(--text-secondary);
+  font-size: 14px;
+}
