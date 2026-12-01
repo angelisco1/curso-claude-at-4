@@ -186,6 +186,7 @@ El workflow [`.github/workflows/pr-validation.yml`](../../.github/workflows/pr-v
 
 - `docs-review` falla si Claude detecta incoherencias o si no devuelve un veredicto válido. En ese caso comenta los hallazgos en la PR.
 - Se omite en PRs de forks y de dependabot, que no tienen acceso a los secretos (no bloquea).
+- `claude-code-action` solo se ejecuta si el workflow es idéntico al de `main`. Por eso, la PR que cree o modifique `pr-validation.yml` hará fallar `docs-review` (falla cerrado) hasta que el cambio esté en `main`: esas PRs requieren que un administrador omita ese check.
 - Convive con `claude-code-review.yml`, que sigue revisando el código en paralelo.
 - Requiere el secreto `CLAUDE_CODE_OAUTH_TOKEN` en *Settings → Secrets and variables → Actions*.
 
