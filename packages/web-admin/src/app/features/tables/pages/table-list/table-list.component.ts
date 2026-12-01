@@ -3,7 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop'
 import { ActivatedRoute, RouterLink } from '@angular/router'
 import { LucideAngularModule } from 'lucide-angular'
 import { TableStore } from '../../store/table.store'
-import type { Table } from '../../models/table.model'
+import type { Table, TableStatus } from '../../models/table.model'
 
 @Component({
   selector: 'app-table-list',
@@ -17,6 +17,7 @@ export class TableListComponent implements OnInit {
   private readonly route = inject(ActivatedRoute)
   private readonly destroyRef = inject(DestroyRef)
   restaurantId = ''
+  readonly statuses: TableStatus[] = ['libre', 'ocupada', 'reservada']
 
   ngOnInit(): void {
     this.route.parent?.paramMap
@@ -38,5 +39,11 @@ export class TableListComponent implements OnInit {
     if (confirm(`¿Estás seguro de eliminar la mesa ${table.number}?`)) {
       await this.store.delete(this.restaurantId, table.id)
     }
+  }
+
+  async onStatusChange(table: Table, status: TableStatus, select?: HTMLSelectElement): Promise<void> {
+    if (!this.restaurantId || status === table.status) return
+    const ok = await this.store.updateStatus(this.restaurantId, table.id, status)
+    if (!ok && select) select.value = table.status
   }
 }

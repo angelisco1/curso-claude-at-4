@@ -21,7 +21,8 @@ function setup(tables: Table[], error: string | null = null) {
     load: vi.fn().mockResolvedValue(undefined),
     delete: vi.fn().mockResolvedValue(true),
     updateStatus: vi.fn().mockResolvedValue(true),
-    clearError: vi.fn()
+    clearError: vi.fn(),
+    setTables: (t: Table[]) => tablesSig.set(t)
   }
   TestBed.configureTestingModule({
     imports: [TableListComponent, LucideAngularModule.pick({ Plus, Edit, Trash2, Armchair })],
@@ -86,5 +87,32 @@ describe('TableListComponent', () => {
   it('muestra el error del store con role="alert"', () => {
     const { el } = setup([mk()], 'No se pudo eliminar la mesa.')
     expect(el.querySelector('[role="alert"]')?.textContent).toContain('No se pudo eliminar la mesa.')
+  })
+
+  describe('cambio de estado', () => {
+    it('cada fila tiene un selector con label accesible y las 3 opciones', () => {
+      const { el } = setup([mk()])
+      const select = el.querySelector('select[aria-label="Estado de la mesa 1"]') as HTMLSelectElement
+      expect(select).not.toBeNull()
+      expect(Array.from(select.options).map(o => o.value)).toEqual(['libre', 'ocupada', 'reservada'])
+      expect(select.value).toBe('libre')
+    })
+
+    it('al cambiarlo llama a updateStatus del store', () => {
+      const { el, store } = setup([mk()])
+      const select = el.querySelector('select[aria-label="Estado de la mesa 1"]') as HTMLSelectElement
+      select.value = 'reservada'
+      select.dispatchEvent(new Event('change'))
+      expect(store.updateStatus).toHaveBeenCalledWith('r1', 't1', 'reservada')
+    })
+
+    it('muestra el código devuelto por la API al pasar a reservada', () => {
+      const { fixture, el } = setup([mk()])
+      expect(el.textContent).not.toContain('RT-9999')
+      const store = TestBed.inject(TableStore) as any
+      store.setTables([mk({ status: 'reservada', reservationCode: 'RT-9999' })])
+      fixture.detectChanges()
+      expect(el.querySelector('tbody tr')?.textContent).toContain('RT-9999')
+    })
   })
 })

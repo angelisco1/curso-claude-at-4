@@ -23,3 +23,10 @@
   background: rgba(250, 204, 21, 0.15);
   color: var(--yellow);
 }
+
+.status-select {
+  min-width: 120px;
+  padding: 6px 10px;
+  font-size: 13px;
+  appearance: none;
+}

@@ -27,6 +27,7 @@
             <th>Descripción</th>
             <th>Capacidad</th>
             <th>Estado</th>
+            <th>Cambiar estado</th>
             <th>Código de reserva</th>
             <th></th>
           </tr>
@@ -38,6 +39,14 @@
               <td>{{ t.description }}</td>
               <td>{{ t.capacity }}</td>
               <td><span class="badge" [class]="'badge ' + badgeClass(t.status)">{{ t.status }}</span></td>
+              <td>
+                <select class="form-control status-select" [attr.aria-label]="'Estado de la mesa ' + t.number"
+                  [value]="t.status" (change)="onStatusChange(t, $any($event.target).value, $any($event.target))">
+                  @for (s of statuses; track s) {
+                    <option [value]="s" [selected]="s === t.status">{{ s }}</option>
+                  }
+                </select>
+              </td>
               <td>
                 @if (t.status === 'reservada' && t.reservationCode) {
                   <span class="reservation-code">{{ t.reservationCode }}</span>
