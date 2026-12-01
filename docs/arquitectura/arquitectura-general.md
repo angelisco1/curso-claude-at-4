@@ -172,3 +172,32 @@ graph LR
 - **`web-shared`** es la única dependencia compartida entre frontends.
 - Los frontends **no dependen directamente entre sí**.
 - La API no tiene dependencias de los frontends.
+---
+
+## Integración Continua (CI)
+
+El workflow [`.github/workflows/pr-validation.yml`](../../.github/workflows/pr-validation.yml) valida cada pull request dirigida a `main`:
+
+| Job           | Qué hace                                                                                                  |
+| ------------- | --------------------------------------------------------------------------------------------------------- |
+| `tests`       | `npm ci`, `npm test` (API) y `npm run test:admin` (web-admin).                                            |
+| `build`       | Matrix que compila `web-admin`, `web-empleados` y `web-clientes` con `npm run build -w @resttek/<app>`.   |
+| `docs-review` | Tras `tests` y `build`, Claude revisa que los cambios de la PR sean coherentes con `CLAUDE.md` y `docs/`. |
+
+- `docs-review` falla si Claude detecta incoherencias o si no devuelve un veredicto válido. En ese caso comenta los hallazgos en la PR.
+- Se omite en PRs de forks y de dependabot, que no tienen acceso a los secretos (no bloquea).
+- `claude-code-action` solo se ejecuta si el workflow es idéntico al de `main`. Por eso, la PR que cree o modifique `pr-validation.yml` hará fallar `docs-review` (falla cerrado) hasta que el cambio esté en `main`: esas PRs requieren que un administrador omita ese check.
+- Convive con `claude-code-review.yml`, que sigue revisando el código en paralelo.
+- Requiere el secreto `CLAUDE_CODE_OAUTH_TOKEN` en *Settings → Secrets and variables → Actions*.
+
+### Bloqueo de PRs (branch protection)
+
+Para que una PR con algún job en rojo no pueda mergearse, hay que configurar la regla de `main` en *Settings → Branches* con **Require status checks to pass before merging** y marcar estos checks:
+
+- `tests`
+- `build (web-admin)`
+- `build (web-empleados)`
+- `build (web-clientes)`
+- `docs-review`
+
+GitHub solo permite seleccionar checks que ya se han ejecutado al menos una vez, así que la regla se crea después de la primera ejecución del workflow.
