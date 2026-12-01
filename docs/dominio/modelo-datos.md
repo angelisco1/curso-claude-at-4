@@ -12,6 +12,8 @@ erDiagram
     restaurants ||--o{ ingredients : "tiene"
     restaurants ||--o{ dishes : "tiene"
     restaurants ||--o{ orders : "tiene"
+    restaurants ||--o{ tables : "tiene"
+    tables |o--o{ orders : "se sirve en"
     dishes ||--o{ dish_ingredients : "contiene"
     ingredients ||--o{ dish_ingredients : "usado en"
     orders ||--o{ order_items : "contiene"
@@ -74,6 +76,18 @@ erDiagram
         TEXT table_id
         TEXT client_id
         TEXT created_at
+    }
+
+    tables {
+        TEXT id PK
+        TEXT restaurant_id FK
+        INTEGER number
+        TEXT description
+        INTEGER capacity
+        TEXT status
+        TEXT reservation_code
+        TEXT created_at
+        TEXT updated_at
     }
 
     order_items {
@@ -190,9 +204,35 @@ Pedidos de los clientes.
 | --- | --- | --- | --- |
 | `id` | TEXT | No | UUID, clave primaria |
 | `restaurant_id` | TEXT | No | FK → `restaurants.id` |
-| `table_id` | TEXT | Sí | Identificador de mesa (opcional) |
+| `table_id` | TEXT | Sí | Id de la mesa (`tables.id`, opcional, sin FK en el esquema) |
 | `client_id` | TEXT | Sí | ID del cliente (opcional) |
 | `created_at` | TEXT | No | Fecha de creación |
+
+**Validación de la mesa:** `table_id` no tiene FK en SQLite, pero `OrderService` valida al crear el pedido que, si viene, la mesa exista, pertenezca al `restaurant_id` del pedido y esté `ocupada`; si no, responde 400 `InvalidOrderTableError`.
+
+---
+
+### `tables`
+
+Mesas de cada restaurante.
+
+| Columna | Tipo | Nullable | Descripción |
+| --- | --- | --- | --- |
+| `id` | TEXT | No | UUID, clave primaria (el seed usa ids fijos `table-<restaurante>-<NN>`) |
+| `restaurant_id` | TEXT | No | FK → `restaurants.id` |
+| `number` | INTEGER | No | Número visible de la mesa (entero > 0) |
+| `description` | TEXT | No | Descripción libre (default: cadena vacía) |
+| `capacity` | INTEGER | No | Número máximo de personas (entero >= 1) |
+| `status` | TEXT | No | Estado: libre, ocupada, reservada (default: libre) |
+| `reservation_code` | TEXT | Sí | Código de reserva `RT-` + 4 dígitos; solo tiene valor mientras la mesa está `reservada` |
+| `created_at` | TEXT | No | Fecha de creación |
+| `updated_at` | TEXT | No | Fecha de última actualización |
+
+**Restricciones:**
+
+- UNIQUE (`restaurant_id`, `number`): el número de mesa no se repite dentro de un restaurante.
+- `restaurant_id` es FK a `restaurants.id`.
+- La ocupación (`libre` → `ocupada` o `reservada` → `ocupada`) se hace con un único `UPDATE ... WHERE status = ?` para que sea atómica: si dos clientes lo intentan a la vez solo uno lo consigue.
 
 ---
 
@@ -223,6 +263,8 @@ Líneas de pedido. Cada ítem es un plato con cantidad y estado.
 | Restaurant → Ingredients | 1:N | Un restaurante tiene muchos ingredientes |
 | Restaurant → Dishes | 1:N | Un restaurante tiene muchos platos |
 | Restaurant → Orders | 1:N | Un restaurante tiene muchos pedidos |
+| Restaurant → Tables | 1:N | Un restaurante tiene muchas mesas |
+| Table → Orders | 1:N (opcional) | Un pedido puede asociarse a una mesa ocupada (`orders.table_id`) |
 | Dish ↔ Ingredient | N:M | Un plato usa varios ingredientes (via `dish_ingredients`) |
 | Order → OrderItems | 1:N | Un pedido tiene varios ítems |
 | Dish → OrderItems | 1:N | Un plato puede estar en varios ítems de pedido |
@@ -231,7 +273,7 @@ Líneas de pedido. Cada ítem es un plato con cantidad y estado.
 
 ## Notas Técnicas
 
-- **IDs**: Todos son UUID v4 generados con `crypto.randomUUID()`. Excepción: el script de seed usa los identificadores fijos `rest-1` y `rest-2` para los restaurantes de prueba.
+- **IDs**: Todos son UUID v4 generados con `crypto.randomUUID()`. Excepción: el script de seed usa los identificadores fijos `rest-1` y `rest-2` para los restaurantes de prueba y `table-<restaurante>-<NN>` para sus mesas.
 - **Fechas**: Almacenadas como TEXT en formato ISO 8601 (`new Date().toISOString()`).
 - **Booleanos**: SQLite no tiene tipo BOOLEAN; se usa INTEGER (0 = false, 1 = true).
 - **Nomenclatura**: las columnas son `snake_case` y las propiedades TypeScript `camelCase`. La conversión se hace con alias en el propio SQL (`owner_first_name as ownerFirstName`).
