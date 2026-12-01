@@ -1,0 +1,144 @@
+import { describe, it, expect, beforeEach } from 'vitest'
+import { TableService } from './table.service.js'
+import { MockTableRepository } from '@repositories/mocks/MockTableRepository.js'
+import {
+    InvalidTableNumberError,
+    InvalidTableCapacityError,
+    DuplicatedTableNumberError,
+    RestaurantIdRequiredError,
+    TableNotFoundError,
+    TableInUseError
+} from '@errors/DomainErrors.js'
+
+describe('TableService', () => {
+    let repo: MockTableRepository
+    let service: TableService
+
+    beforeEach(() => {
+        repo = new MockTableRepository()
+        service = new TableService(repo)
+    })
+
+    describe('create', () => {
+        it('crea una mesa libre, sin código y con fechas', async () => {
+            const table = await service.create({ restaurantId: 'r1', number: 5, description: 'Terraza', capacity: 4 })
+
+            expect(table.id).toBeTruthy()
+            expect(table).toMatchObject({ restaurantId: 'r1', number: 5, description: 'Terraza', capacity: 4, status: 'libre', reservationCode: null })
+            expect(table.createdAt).toBeTruthy()
+            expect(table.updatedAt).toBe(table.createdAt)
+            expect(await repo.findById(table.id)).toEqual(table)
+        })
+
+        it('usa una descripción vacía si no se indica', async () => {
+            const table = await service.create({ restaurantId: 'r1', number: 1, capacity: 2 })
+            expect(table.description).toBe('')
+        })
+
+        it.each([0, -1, 1.5, '3', null, undefined])('lanza InvalidTableNumberError con número %s', async (number) => {
+            await expect(service.create({ restaurantId: 'r1', number: number as any, capacity: 2 }))
+                .rejects.toThrow(InvalidTableNumberError)
+        })
+
+        it.each([0, -2, 2.5, '4', null, undefined])('lanza InvalidTableCapacityError con capacidad %s', async (capacity) => {
+            await expect(service.create({ restaurantId: 'r1', number: 1, capacity: capacity as any }))
+                .rejects.toThrow(InvalidTableCapacityError)
+        })
+
+        it('lanza DuplicatedTableNumberError si el número ya existe en el restaurante', async () => {
+            await service.create({ restaurantId: 'r1', number: 1, capacity: 2 })
+            await expect(service.create({ restaurantId: 'r1', number: 1, capacity: 4 }))
+                .rejects.toThrow(DuplicatedTableNumberError)
+        })
+
+        it('permite el mismo número en otro restaurante', async () => {
+            await service.create({ restaurantId: 'r1', number: 1, capacity: 2 })
+            await expect(service.create({ restaurantId: 'r2', number: 1, capacity: 2 })).resolves.toBeTruthy()
+        })
+
+        it('lanza RestaurantIdRequiredError sin restaurante', async () => {
+            await expect(service.create({ restaurantId: '', number: 1, capacity: 2 }))
+                .rejects.toThrow(RestaurantIdRequiredError)
+        })
+    })
+
+    describe('update', () => {
+        it('cambia número, descripción y capacidad sin tocar estado ni código', async () => {
+            const created = await service.create({ restaurantId: 'r1', number: 1, capacity: 2 })
+            await repo.save({ ...created, status: 'reservada', reservationCode: 'RT-1111' })
+
+            const updated = await service.update('r1', created.id, { number: 7, description: 'Barra', capacity: 3 })
+
+            expect(updated).toMatchObject({ id: created.id, number: 7, description: 'Barra', capacity: 3, status: 'reservada', reservationCode: 'RT-1111', createdAt: created.createdAt })
+            expect(await repo.findById(created.id)).toEqual(updated)
+        })
+
+        it('permite conservar el propio número', async () => {
+            const created = await service.create({ restaurantId: 'r1', number: 1, capacity: 2 })
+            await expect(service.update('r1', created.id, { number: 1, capacity: 6 })).resolves.toMatchObject({ capacity: 6 })
+        })
+
+        it('lanza DuplicatedTableNumberError si el número es de otra mesa', async () => {
+            await service.create({ restaurantId: 'r1', number: 1, capacity: 2 })
+            const other = await service.create({ restaurantId: 'r1', number: 2, capacity: 2 })
+            await expect(service.update('r1', other.id, { number: 1, capacity: 2 })).rejects.toThrow(DuplicatedTableNumberError)
+        })
+
+        it('valida número y capacidad', async () => {
+            const created = await service.create({ restaurantId: 'r1', number: 1, capacity: 2 })
+            await expect(service.update('r1', created.id, { number: 0, capacity: 2 })).rejects.toThrow(InvalidTableNumberError)
+            await expect(service.update('r1', created.id, { number: 1, capacity: 0 })).rejects.toThrow(InvalidTableCapacityError)
+        })
+
+        it('lanza TableNotFoundError si no existe o es de otro restaurante', async () => {
+            const created = await service.create({ restaurantId: 'r1', number: 1, capacity: 2 })
+            await expect(service.update('r1', 'no-existe', { number: 1, capacity: 2 })).rejects.toThrow(TableNotFoundError)
+            await expect(service.update('r2', created.id, { number: 1, capacity: 2 })).rejects.toThrow(TableNotFoundError)
+        })
+    })
+
+    describe('delete', () => {
+        it('borra una mesa libre o reservada', async () => {
+            const libre = await service.create({ restaurantId: 'r1', number: 1, capacity: 2 })
+            const reservada = await service.create({ restaurantId: 'r1', number: 2, capacity: 2 })
+            await repo.save({ ...reservada, status: 'reservada', reservationCode: 'RT-2222' })
+
+            await service.delete('r1', libre.id)
+            await service.delete('r1', reservada.id)
+
+            expect(await repo.findById(libre.id)).toBeNull()
+            expect(await repo.findById(reservada.id)).toBeNull()
+        })
+
+        it('lanza TableInUseError si la mesa está ocupada', async () => {
+            const created = await service.create({ restaurantId: 'r1', number: 1, capacity: 2 })
+            await repo.save({ ...created, status: 'ocupada' })
+            await expect(service.delete('r1', created.id)).rejects.toThrow(TableInUseError)
+            expect(await repo.findById(created.id)).not.toBeNull()
+        })
+
+        it('lanza TableNotFoundError si no existe o es de otro restaurante', async () => {
+            const created = await service.create({ restaurantId: 'r1', number: 1, capacity: 2 })
+            await expect(service.delete('r1', 'no-existe')).rejects.toThrow(TableNotFoundError)
+            await expect(service.delete('r2', created.id)).rejects.toThrow(TableNotFoundError)
+        })
+    })
+
+    describe('consultas', () => {
+        it('findById devuelve la mesa del restaurante y null si es de otro', async () => {
+            const created = await service.create({ restaurantId: 'r1', number: 1, capacity: 2 })
+            expect(await service.findById('r1', created.id)).toEqual(created)
+            expect(await service.findById('r2', created.id)).toBeNull()
+            expect(await service.findById('r1', 'no-existe')).toBeNull()
+        })
+
+        it('findByRestaurantId devuelve las mesas ordenadas por número', async () => {
+            await service.create({ restaurantId: 'r1', number: 3, capacity: 2 })
+            await service.create({ restaurantId: 'r1', number: 1, capacity: 2 })
+            await service.create({ restaurantId: 'r2', number: 2, capacity: 2 })
+
+            const tables = await service.findByRestaurantId('r1')
+            expect(tables.map(t => t.number)).toEqual([1, 3])
+        })
+    })
+})
