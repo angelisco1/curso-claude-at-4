@@ -100,3 +100,25 @@ jobs:
           claude_args: |
             --allowedTools "Read,Glob,Grep,Bash(gh pr diff:*)"
             --json-schema '{"type":"object","properties":{"coherente":{"type":"boolean"},"hallazgos":{"type":"array","items":{"type":"string"}},"resumen":{"type":"string"}},"required":["coherente","hallazgos","resumen"]}'
+
+      - name: Aplicar veredicto de la revisión
+        if: always()
+        env:
+          STRUCTURED_OUTPUT: ${{ steps.claude-review.outputs.structured_output }}
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          if [ -z "$STRUCTURED_OUTPUT" ] || ! echo "$STRUCTURED_OUTPUT" | jq -e '.coherente | type == "boolean"' > /dev/null; then
+            echo "::error::La revisión de Claude no devolvió un veredicto válido"
+            exit 1
+          fi
+          resumen=$(echo "$STRUCTURED_OUTPUT" | jq -r '.resumen')
+          if [ "$(echo "$STRUCTURED_OUTPUT" | jq -r '.coherente')" = "true" ]; then
+            echo "Revisión superada: $resumen"
+            exit 0
+          fi
+          hallazgos=$(echo "$STRUCTURED_OUTPUT" | jq -r '.hallazgos | map("- " + .) | join("\n")')
+          printf '### Revisión de coherencia con la documentación: incoherencias\n\n%s\n\n%s\n' "$resumen" "$hallazgos" > revision.md
+          gh pr comment "$PR_NUMBER" --body-file revision.md || true
+          echo "::error::Los cambios no son coherentes con la documentación: $resumen"
+          exit 1
