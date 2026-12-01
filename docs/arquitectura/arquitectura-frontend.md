@@ -408,4 +408,5 @@ El formulario de platos (`dish-form`) cumple WCAG 2.2 AA y sirve de referencia p
 - Unitarios/componentes: `npm run test -w @resttek/web-admin` (builder `@angular/build:unit-test` con vitest + jsdom).
 - E2E: `npm run e2e -w @resttek/web-admin` (Playwright, Chromium). Levanta la API (con seed) y web-admin si no están arrancados. Requiere `npx playwright install chromium` la primera vez.
 - Vídeo de aceptación: `packages/web-admin/e2e/videos/dish-form-keyboard.webm`, regenerado por `e2e/dish-form-keyboard.spec.ts` (flujo completo solo con teclado). El resto de artefactos de Playwright están ignorados por git.
+- E2E de web-clientes: `npm run e2e:clientes` (misma configuración; `baseURL` `http://localhost:4202`). Vídeo de aceptación: `packages/web-clientes/e2e/videos/cliente-mesa-pedido.webm`, regenerado por `e2e/cliente-mesa-pedido.spec.ts` (un cliente filtra por 5 personas, elige una mesa libre, continúa a la carta y hace un pedido asociado a la mesa).
 

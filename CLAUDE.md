@@ -17,7 +17,10 @@ npm run dev:empleados  # :4201
 npm run dev:clientes   # :4202
 npm test               # vitest run (solo el paquete api)
 npm run test:admin     # tests de componentes de web-admin (vitest + jsdom)
+npm run test:empleados # tests de componentes de web-empleados
+npm run test:clientes  # tests de componentes de web-clientes
 npm run e2e            # E2E de web-admin con Playwright (graba vídeo; ver packages/web-admin/e2e)
+npm run e2e:clientes   # E2E de web-clientes con Playwright (vídeo de la reserva de mesa y pedido; ver packages/web-clientes/e2e)
 ```
 
 - Test individual: `cd packages/api && npx vitest run ruta/al/fichero.test.ts` (o `-t "nombre"`); modo watch: `npm run test:watch` en `packages/api`.
