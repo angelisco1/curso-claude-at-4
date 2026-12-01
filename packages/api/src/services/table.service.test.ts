@@ -8,7 +8,9 @@ import {
     RestaurantIdRequiredError,
     TableNotFoundError,
     TableInUseError,
-    InvalidTableStatusError
+    InvalidTableStatusError,
+    TableNotAvailableError,
+    InvalidPeopleCountError
 } from '@errors/DomainErrors.js'
 
 describe('TableService', () => {
@@ -199,6 +201,63 @@ describe('TableService', () => {
         it('permite repetir el estado actual', async () => {
             const created = await service.create({ restaurantId: 'r1', number: 1, capacity: 2 })
             await expect(service.updateStatus('r1', created.id, 'libre')).resolves.toMatchObject({ status: 'libre' })
+        })
+    })
+
+    describe('findPublicByRestaurant', () => {
+        it('devuelve todas las mesas ordenadas por número sin código ni fechas', async () => {
+            const b = await service.create({ restaurantId: 'r1', number: 2, description: 'Ventana', capacity: 4 })
+            await service.create({ restaurantId: 'r1', number: 1, capacity: 2 })
+            await service.create({ restaurantId: 'r2', number: 3, capacity: 2 })
+            await service.updateStatus('r1', b.id, 'reservada')
+
+            const tables = await service.findPublicByRestaurant('r1')
+
+            expect(tables.map(t => t.number)).toEqual([1, 2])
+            expect(tables[1]).toEqual({ id: b.id, number: 2, description: 'Ventana', capacity: 4, status: 'reservada' })
+            expect(Object.keys(tables[0]!).sort()).toEqual(['capacity', 'description', 'id', 'number', 'status'])
+        })
+    })
+
+    describe('occupy', () => {
+        it('ocupa una mesa libre sin indicar personas', async () => {
+            const created = await service.create({ restaurantId: 'r1', number: 1, capacity: 4 })
+            const occupied = await service.occupy('r1', created.id)
+            expect(occupied).toMatchObject({ id: created.id, status: 'ocupada', reservationCode: null })
+            expect((await repo.findById(created.id))?.status).toBe('ocupada')
+        })
+
+        it('ocupa una mesa libre con un número de personas válido', async () => {
+            const created = await service.create({ restaurantId: 'r1', number: 1, capacity: 5 })
+            await expect(service.occupy('r1', created.id, 5)).resolves.toMatchObject({ status: 'ocupada' })
+        })
+
+        it.each([0, -1, 2.5, '3', 6])('lanza InvalidPeopleCountError con people %s', async (people) => {
+            const created = await service.create({ restaurantId: 'r1', number: 1, capacity: 5 })
+            await expect(service.occupy('r1', created.id, people as any)).rejects.toThrow(InvalidPeopleCountError)
+            expect((await repo.findById(created.id))?.status).toBe('libre')
+        })
+
+        it('lanza TableNotAvailableError si la mesa está reservada u ocupada', async () => {
+            const reservada = await service.create({ restaurantId: 'r1', number: 1, capacity: 4 })
+            const ocupada = await service.create({ restaurantId: 'r1', number: 2, capacity: 4 })
+            await service.updateStatus('r1', reservada.id, 'reservada')
+            await service.updateStatus('r1', ocupada.id, 'ocupada')
+
+            await expect(service.occupy('r1', reservada.id)).rejects.toThrow(TableNotAvailableError)
+            await expect(service.occupy('r1', ocupada.id)).rejects.toThrow(TableNotAvailableError)
+        })
+
+        it('una segunda ocupación de la misma mesa falla', async () => {
+            const created = await service.create({ restaurantId: 'r1', number: 1, capacity: 4 })
+            await service.occupy('r1', created.id)
+            await expect(service.occupy('r1', created.id)).rejects.toThrow(TableNotAvailableError)
+        })
+
+        it('lanza TableNotFoundError si no existe o es de otro restaurante', async () => {
+            const created = await service.create({ restaurantId: 'r1', number: 1, capacity: 4 })
+            await expect(service.occupy('r1', 'no-existe')).rejects.toThrow(TableNotFoundError)
+            await expect(service.occupy('r2', created.id)).rejects.toThrow(TableNotFoundError)
         })
     })
 })

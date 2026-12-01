@@ -8,7 +8,9 @@ import {
     DuplicatedTableNumberError,
     RestaurantIdRequiredError,
     TableNotFoundError,
-    TableInUseError
+    TableInUseError,
+    TableNotAvailableError,
+    InvalidPeopleCountError
 } from '@errors/DomainErrors.js'
 
 export interface CreateTableDTO {
@@ -23,6 +25,8 @@ export interface UpdateTableDTO {
     description?: string | null
     capacity: number
 }
+
+export type PublicTable = Pick<Table, 'id' | 'number' | 'description' | 'capacity' | 'status'>
 
 export type ReservationCodeGenerator = () => string
 
@@ -104,6 +108,27 @@ export class TableService {
 
         await this.tableRepository.save(updated)
         return updated
+    }
+
+    async findPublicByRestaurant(restaurantId: string): Promise<PublicTable[]> {
+        const tables = await this.tableRepository.findByRestaurantId(restaurantId)
+        return tables.map(({ id, number, description, capacity, status }) => ({ id, number, description, capacity, status }))
+    }
+
+    async occupy(restaurantId: string, id: string, people?: number): Promise<Table> {
+        const existing = await this.getOrFail(restaurantId, id)
+
+        if (people !== undefined && people !== null) {
+            if (!Number.isInteger(people) || people < 1 || people > existing.capacity) {
+                throw new InvalidPeopleCountError()
+            }
+        }
+
+        const occupied = await this.tableRepository.occupyIfStatus(id, 'libre', new Date().toISOString())
+        if (!occupied) {
+            throw new TableNotAvailableError()
+        }
+        return this.getOrFail(restaurantId, id)
     }
 
     async findById(restaurantId: string, id: string): Promise<Table | null> {
