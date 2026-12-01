@@ -1,0 +1,65 @@
+<div class="fade-in">
+  <div class="page-header">
+    <h1>Mesas</h1>
+    <a [routerLink]="['new']" class="btn btn-primary">
+      <lucide-icon name="plus" [size]="16"></lucide-icon>
+      Nueva mesa
+    </a>
+  </div>
+
+  @if (store.error()) {
+    <div class="alert-error" role="alert">{{ store.error() }}</div>
+  }
+
+  @if (store.loading()) {
+    <div class="spinner"></div>
+  } @else if (store.tables().length === 0) {
+    <div class="empty-state card">
+      <lucide-icon name="armchair" [size]="40"></lucide-icon>
+      <p>No hay mesas para este restaurante</p>
+    </div>
+  } @else {
+    <div class="card table-container">
+      <table>
+        <thead>
+          <tr>
+            <th>Número</th>
+            <th>Descripción</th>
+            <th>Capacidad</th>
+            <th>Estado</th>
+            <th>Código de reserva</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (t of store.tables(); track t.id) {
+            <tr>
+              <td class="table-number">{{ t.number }}</td>
+              <td>{{ t.description }}</td>
+              <td>{{ t.capacity }}</td>
+              <td><span class="badge" [class]="'badge ' + badgeClass(t.status)">{{ t.status }}</span></td>
+              <td>
+                @if (t.status === 'reservada' && t.reservationCode) {
+                  <span class="reservation-code">{{ t.reservationCode }}</span>
+                }
+              </td>
+              <td>
+                <div class="actions">
+                  <a [routerLink]="[t.id, 'edit']" class="btn btn-secondary btn-sm" [attr.aria-label]="'Editar mesa ' + t.number">
+                    <lucide-icon name="edit" [size]="14"></lucide-icon>
+                  </a>
+                  <button type="button" class="btn btn-danger btn-sm" (click)="onDelete(t)"
+                    [disabled]="t.status === 'ocupada'"
+                    [attr.aria-label]="'Eliminar mesa ' + t.number"
+                    [attr.title]="t.status === 'ocupada' ? 'No se puede eliminar una mesa ocupada' : null">
+                    <lucide-icon name="trash-2" [size]="14"></lucide-icon>
+                  </button>
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</div>
