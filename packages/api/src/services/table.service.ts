@@ -10,7 +10,8 @@ import {
     TableNotFoundError,
     TableInUseError,
     TableNotAvailableError,
-    InvalidPeopleCountError
+    InvalidPeopleCountError,
+    InvalidReservationCodeError
 } from '@errors/DomainErrors.js'
 
 export interface CreateTableDTO {
@@ -27,6 +28,8 @@ export interface UpdateTableDTO {
 }
 
 export type PublicTable = Pick<Table, 'id' | 'number' | 'description' | 'capacity' | 'status'>
+
+export type ReservedTable = Pick<Table, 'id' | 'number' | 'description' | 'capacity'>
 
 export type ReservationCodeGenerator = () => string
 
@@ -131,6 +134,21 @@ export class TableService {
         return this.getOrFail(restaurantId, id)
     }
 
+    async validateReservation(restaurantId: string, code: string): Promise<ReservedTable> {
+        const { id, number, description, capacity } = await this.findReservedOrFail(restaurantId, code)
+        return { id, number, description, capacity }
+    }
+
+    async occupyReserved(restaurantId: string, code: string): Promise<Table> {
+        const reserved = await this.findReservedOrFail(restaurantId, code)
+
+        const occupied = await this.tableRepository.occupyIfStatus(reserved.id, 'reservada', new Date().toISOString())
+        if (!occupied) {
+            throw new InvalidReservationCodeError()
+        }
+        return this.getOrFail(restaurantId, reserved.id)
+    }
+
     async findById(restaurantId: string, id: string): Promise<Table | null> {
         const table = await this.tableRepository.findById(id)
         if (!table || table.restaurantId !== restaurantId) return null
@@ -145,6 +163,19 @@ export class TableService {
         const table = await this.findById(restaurantId, id)
         if (!table) {
             throw new TableNotFoundError()
+        }
+        return table
+    }
+
+    private async findReservedOrFail(restaurantId: string, code: string): Promise<Table> {
+        const normalizedCode = typeof code === 'string' ? code.trim().toUpperCase() : ''
+        if (!normalizedCode) {
+            throw new InvalidReservationCodeError()
+        }
+
+        const table = await this.tableRepository.findByReservationCode(restaurantId, normalizedCode)
+        if (!table) {
+            throw new InvalidReservationCodeError()
         }
         return table
     }

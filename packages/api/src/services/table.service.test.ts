@@ -10,7 +10,8 @@ import {
     TableInUseError,
     InvalidTableStatusError,
     TableNotAvailableError,
-    InvalidPeopleCountError
+    InvalidPeopleCountError,
+    InvalidReservationCodeError
 } from '@errors/DomainErrors.js'
 
 describe('TableService', () => {
@@ -258,6 +259,62 @@ describe('TableService', () => {
             const created = await service.create({ restaurantId: 'r1', number: 1, capacity: 4 })
             await expect(service.occupy('r1', 'no-existe')).rejects.toThrow(TableNotFoundError)
             await expect(service.occupy('r2', created.id)).rejects.toThrow(TableNotFoundError)
+        })
+    })
+
+    describe('reservas', () => {
+        async function reserve(restaurantId = 'r1', number = 7) {
+            const created = await service.create({ restaurantId, number, description: 'Rincón', capacity: 6 })
+            const reserved = await service.updateStatus(restaurantId, created.id, 'reservada')
+            return reserved
+        }
+
+        it('validateReservation devuelve los datos públicos sin modificar la mesa', async () => {
+            const reserved = await reserve()
+
+            const result = await service.validateReservation('r1', reserved.reservationCode!)
+
+            expect(result).toEqual({ id: reserved.id, number: 7, description: 'Rincón', capacity: 6 })
+            const stored = await repo.findById(reserved.id)
+            expect(stored?.status).toBe('reservada')
+            expect(stored?.reservationCode).toBe(reserved.reservationCode)
+        })
+
+        it('validateReservation acepta minúsculas y espacios alrededor', async () => {
+            const reserved = await reserve()
+            const code = `  ${reserved.reservationCode!.toLowerCase()} `
+            await expect(service.validateReservation('r1', code)).resolves.toMatchObject({ id: reserved.id })
+        })
+
+        it.each(['', '   ', undefined, 'RT-0000'])('validateReservation lanza InvalidReservationCodeError con %s', async (code) => {
+            await reserve()
+            await expect(service.validateReservation('r1', code as any)).rejects.toThrow(InvalidReservationCodeError)
+        })
+
+        it('validateReservation rechaza un código de otro restaurante', async () => {
+            const reserved = await reserve('r2')
+            await expect(service.validateReservation('r1', reserved.reservationCode!)).rejects.toThrow(InvalidReservationCodeError)
+        })
+
+        it('validateReservation rechaza el código si la mesa ya no está reservada', async () => {
+            const reserved = await reserve()
+            await repo.save({ ...reserved, status: 'ocupada' })
+            await expect(service.validateReservation('r1', reserved.reservationCode!)).rejects.toThrow(InvalidReservationCodeError)
+        })
+
+        it('occupyReserved ocupa la mesa y borra el código; la segunda vez falla', async () => {
+            const reserved = await reserve()
+            const code = reserved.reservationCode!
+
+            const occupied = await service.occupyReserved('r1', code.toLowerCase())
+
+            expect(occupied).toMatchObject({ id: reserved.id, status: 'ocupada', reservationCode: null })
+            await expect(service.occupyReserved('r1', code)).rejects.toThrow(InvalidReservationCodeError)
+        })
+
+        it('occupyReserved rechaza un código vacío o inexistente', async () => {
+            await expect(service.occupyReserved('r1', '')).rejects.toThrow(InvalidReservationCodeError)
+            await expect(service.occupyReserved('r1', 'RT-9999')).rejects.toThrow(InvalidReservationCodeError)
         })
     })
 })
