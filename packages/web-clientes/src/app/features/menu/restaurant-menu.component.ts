@@ -17,6 +17,9 @@ import { Restaurant } from '../../core/models/restaurant.model'
         <div>
           <a routerLink="/restaurants" class="back-link">← Volver a restaurantes</a>
           <h1>{{ restaurant()?.name || 'Cargando...' }}</h1>
+          @if (cartStore.tableNumber() !== null) {
+            <p class="table-info">Mesa M{{ cartStore.tableNumber() }}</p>
+          }
         </div>
       </div>
 
@@ -197,6 +200,11 @@ import { Restaurant } from '../../core/models/restaurant.model'
     }
     .item-price {
       color: var(--text-primary);
+    }
+    .table-info {
+      margin: 4px 0 0;
+      color: var(--green-light);
+      font-weight: 600;
     }
     .cart-total {
       display: flex;
