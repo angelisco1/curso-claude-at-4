@@ -137,3 +137,92 @@ describe('CRUD de mesas', () => {
         expect((await request(app).delete(`${base('r2')}/${created.id}`).set('Authorization', admin)).status).toBe(404)
     })
 })
+
+describe('cambio de estado', () => {
+    it.each([['admin', admin], ['manager', manager], ['camarero', camarero]])('un %s cambia el estado y recibe la mesa', async (_role, token) => {
+        const created = await createTable()
+
+        const reserved = await request(app).patch(`${base()}/${created.id}/status`).set('Authorization', token).send({ status: 'reservada' })
+        expect(reserved.status).toBe(200)
+        expect(reserved.body).toMatchObject({ id: created.id, status: 'reservada', reservationCode: expect.stringMatching(/^RT-\d{4}$/) })
+
+        const same = await request(app).patch(`${base()}/${created.id}/status`).set('Authorization', token).send({ status: 'reservada' })
+        expect(same.status).toBe(200)
+        expect(same.body.reservationCode).toBe(reserved.body.reservationCode)
+
+        const freed = await request(app).patch(`${base()}/${created.id}/status`).set('Authorization', token).send({ status: 'libre' })
+        expect(freed.status).toBe(200)
+        expect(freed.body).toMatchObject({ status: 'libre', reservationCode: null })
+    })
+
+    it.each([['cocinero', cocinero], ['cliente', cliente]])('un %s recibe 403', async (_role, token) => {
+        const created = await createTable()
+        const res = await request(app).patch(`${base()}/${created.id}/status`).set('Authorization', token).send({ status: 'ocupada' })
+        expect(res.status).toBe(403)
+    })
+
+    it('con estado inválido o ausente responde 400 InvalidTableStatusError', async () => {
+        const created = await createTable()
+        const invalid = await request(app).patch(`${base()}/${created.id}/status`).set('Authorization', camarero).send({ status: 'rota' })
+        expect(invalid.status).toBe(400)
+        expect(invalid.body.error).toBe('InvalidTableStatusError')
+
+        const missing = await request(app).patch(`${base()}/${created.id}/status`).set('Authorization', camarero).send({})
+        expect(missing.status).toBe(400)
+        expect(missing.body.error).toBe('InvalidTableStatusError')
+    })
+
+    it('mesa inexistente o de otro restaurante responde 404', async () => {
+        const created = await createTable()
+        expect((await request(app).patch(`${base()}/no-existe/status`).set('Authorization', admin).send({ status: 'libre' })).status).toBe(404)
+        expect((await request(app).patch(`${base('r2')}/${created.id}/status`).set('Authorization', admin).send({ status: 'libre' })).status).toBe(404)
+    })
+})
+
+describe('ocupación de mesa libre', () => {
+    it('un cliente ocupa una mesa libre con people válido y repetirlo responde 400', async () => {
+        const created = await createTable({ capacity: 5 })
+
+        const res = await request(app).post(`${base()}/${created.id}/occupy`).set('Authorization', cliente).send({ people: 5 })
+        expect(res.status).toBe(200)
+        expect(res.body).toMatchObject({ id: created.id, restaurantId: 'r1', status: 'ocupada', reservationCode: null })
+
+        const again = await request(app).post(`${base()}/${created.id}/occupy`).set('Authorization', cliente).send({ people: 5 })
+        expect(again.status).toBe(400)
+        expect(again.body).toEqual({ error: 'TableNotAvailableError', message: expect.any(String) })
+    })
+
+    it('se puede ocupar sin cuerpo', async () => {
+        const created = await createTable()
+        const res = await request(app).post(`${base()}/${created.id}/occupy`).set('Authorization', cliente)
+        expect(res.status).toBe(200)
+        expect(res.body.status).toBe('ocupada')
+    })
+
+    it('una mesa reservada responde 400 TableNotAvailableError', async () => {
+        const created = await createTable()
+        await request(app).patch(`${base()}/${created.id}/status`).set('Authorization', admin).send({ status: 'reservada' })
+        const res = await request(app).post(`${base()}/${created.id}/occupy`).set('Authorization', cliente).send({})
+        expect(res.status).toBe(400)
+        expect(res.body.error).toBe('TableNotAvailableError')
+    })
+
+    it('people mayor que la capacidad responde 400 InvalidPeopleCountError', async () => {
+        const created = await createTable({ capacity: 2 })
+        const res = await request(app).post(`${base()}/${created.id}/occupy`).set('Authorization', cliente).send({ people: 3 })
+        expect(res.status).toBe(400)
+        expect(res.body.error).toBe('InvalidPeopleCountError')
+    })
+
+    it('mesa inexistente o de otro restaurante responde 404', async () => {
+        const created = await createTable()
+        expect((await request(app).post(`${base()}/no-existe/occupy`).set('Authorization', cliente)).status).toBe(404)
+        expect((await request(app).post(`${base('r2')}/${created.id}/occupy`).set('Authorization', cliente)).status).toBe(404)
+    })
+
+    it('sin token responde 401', async () => {
+        const created = await createTable()
+        expect((await request(app).post(`${base()}/${created.id}/occupy`)).status).toBe(401)
+        expect((await request(app).patch(`${base()}/${created.id}/status`).send({ status: 'libre' })).status).toBe(401)
+    })
+})

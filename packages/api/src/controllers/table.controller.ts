@@ -63,6 +63,32 @@ export class TableController {
         }
     }
 
+    updateStatus = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+        try {
+            const table = await this.tableService.updateStatus(
+                req.params.restaurantId as string,
+                req.params.id as string,
+                req.body?.status
+            )
+            res.status(200).json(this.toJSON(table))
+        } catch (error) {
+            next(error)
+        }
+    }
+
+    occupy = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+        try {
+            const table = await this.tableService.occupy(
+                req.params.restaurantId as string,
+                req.params.id as string,
+                req.body?.people
+            )
+            res.status(200).json(this.toJSON(table))
+        } catch (error) {
+            next(error)
+        }
+    }
+
     private toJSON(table: Table) {
         return {
             id: table.id,

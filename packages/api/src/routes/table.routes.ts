@@ -18,5 +18,7 @@ router.get('/', authenticate, authorize(STAFF), tableController.getAll)
 router.get('/:id', authenticate, authorize(STAFF), tableController.getById)
 router.put('/:id', authenticate, authorize(['admin']), tableController.update)
 router.delete('/:id', authenticate, authorize(['admin']), tableController.delete)
+router.patch('/:id/status', authenticate, authorize(STAFF), tableController.updateStatus)
+router.post('/:id/occupy', authenticate, tableController.occupy)
 
 export default router
