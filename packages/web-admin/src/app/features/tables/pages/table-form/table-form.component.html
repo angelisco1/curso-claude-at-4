@@ -1,0 +1,54 @@
+<div class="fade-in">
+  <div class="page-header">
+    <div class="header-back">
+      <a [routerLink]="listUrl" class="back-link" aria-label="Volver a la lista de mesas">
+        <lucide-icon aria-hidden="true" name="chevron-left" [size]="18"></lucide-icon>
+      </a>
+      <h1>{{ pageTitle }}</h1>
+    </div>
+  </div>
+
+  @if (loadError() || store.error()) {
+    <div class="alert-error" role="alert">{{ loadError() || store.error() }}</div>
+  }
+
+  <form class="card form-card" novalidate [formGroup]="form" [attr.aria-busy]="loading() ? 'true' : null" (ngSubmit)="onSubmit()">
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="field-label" for="table-number">Número de mesa (obligatorio)</label>
+        <input id="table-number" type="number" class="form-control" formControlName="number" min="1" step="1"
+          [attr.aria-invalid]="fieldError('number') ? 'true' : null"
+          [attr.aria-describedby]="fieldError('number') ? 'table-number-error' : null" />
+        @if (fieldError('number')) {
+          <p class="field-error" id="table-number-error">{{ fieldError('number') }}</p>
+        }
+      </div>
+
+      <div class="form-group">
+        <label class="field-label" for="table-capacity">Capacidad (obligatorio)</label>
+        <input id="table-capacity" type="number" class="form-control" formControlName="capacity" min="1" step="1"
+          [attr.aria-invalid]="fieldError('capacity') ? 'true' : null"
+          [attr.aria-describedby]="fieldError('capacity') ? 'table-capacity-error' : null" />
+        @if (fieldError('capacity')) {
+          <p class="field-error" id="table-capacity-error">{{ fieldError('capacity') }}</p>
+        }
+      </div>
+
+      <div class="form-group span-2">
+        <label class="field-label" for="table-description">Descripción</label>
+        <input id="table-description" type="text" class="form-control" formControlName="description" placeholder="Junto a la ventana" />
+      </div>
+    </div>
+
+    <div class="form-actions">
+      <a [routerLink]="listUrl" class="btn btn-secondary">Cancelar</a>
+      <button type="submit" class="btn btn-primary" [disabled]="loading()">
+        @if (loading()) {
+          Guardando...
+        } @else {
+          Guardar
+        }
+      </button>
+    </div>
+  </form>
+</div>
