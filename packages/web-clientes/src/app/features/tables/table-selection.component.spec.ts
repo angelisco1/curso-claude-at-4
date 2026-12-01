@@ -232,3 +232,138 @@ describe('TableSelectionComponent — elegir una mesa libre', () => {
     expect(el.querySelectorAll('button.table').length).toBe(0)
   })
 })
+
+describe('TableSelectionComponent — tengo una reserva', () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  async function toReserva(overrides: Partial<Mocks> = {}) {
+    const ctx = await setup(overrides)
+    await click(ctx, buttonByText(ctx.el, 'Tengo una reserva')!)
+    return ctx
+  }
+
+  function codeInput(el: HTMLElement): HTMLInputElement {
+    const label = Array.from(el.querySelectorAll('label')).find(l => l.textContent?.trim() === 'Código de reserva')!
+    return el.querySelector(`#${label.htmlFor}`) as HTMLInputElement
+  }
+
+  async function type(ctx: Ctx, value: string) {
+    const input = codeInput(ctx.el)
+    input.value = value
+    input.dispatchEvent(new Event('input'))
+    await ctx.refresh()
+  }
+
+  async function validate(ctx: Ctx, code: string) {
+    await type(ctx, code)
+    await click(ctx, buttonByText(ctx.el, 'Validar código')!)
+  }
+
+  it('oculta el filtro, deja el plano sin elección y limpia la selección', async () => {
+    const ctx = await setup()
+    await click(ctx, table(ctx.el, 3))
+    await click(ctx, buttonByText(ctx.el, 'Tengo una reserva')!)
+    const { el } = ctx
+    expect(buttonByText(el, 'Tengo una reserva')?.getAttribute('aria-pressed')).toBe('true')
+    expect(buttonByText(el, 'Elegir una mesa libre')?.getAttribute('aria-pressed')).toBe('false')
+    expect(el.querySelector('.chips')).toBeNull()
+    expect((Array.from(el.querySelectorAll('button.table')) as HTMLButtonElement[]).every(b => b.disabled)).toBe(true)
+    expect(table(el, 3).getAttribute('aria-pressed')).toBe('false')
+    expect(el.textContent).toContain('Valida tu código y te asignaremos la mesa reservada.')
+  })
+
+  it('muestra la tarjeta del código con label, placeholder y botón', async () => {
+    const { el } = await toReserva()
+    expect(el.textContent).toContain('Introduce tu código de reserva')
+    const input = codeInput(el)
+    expect(input).not.toBeNull()
+    expect(input.placeholder).toBe('Ej. RT-4821')
+    expect(buttonByText(el, 'Validar código')).toBeDefined()
+  })
+
+  it('convierte el código a mayúsculas al teclear', async () => {
+    const ctx = await toReserva()
+    await type(ctx, 'rt-4821')
+    expect(codeInput(ctx.el).value).toBe('RT-4821')
+  })
+
+  it('un código válido confirma la reserva, marca la mesa y llena el panel', async () => {
+    const ctx = await toReserva()
+    const { el, mocks } = ctx
+    await validate(ctx, ' rt-4821 ')
+    expect(mocks.validateReservation).toHaveBeenCalledWith('rest-1', 'RT-4821')
+    const status = el.querySelector('[role="status"]')
+    expect(status?.textContent).toContain('Reserva confirmada · Mesa M4')
+    expect(status?.textContent).toContain('Hasta 4 personas')
+    expect(status?.textContent).toContain('Te la marcamos en la lista ↓')
+    expect(table(el, 4).getAttribute('aria-pressed')).toBe('true')
+    expect(table(el, 4).querySelector('.status')?.textContent?.trim()).toBe('Tu mesa')
+    expect(el.textContent).toContain('Mesa M4')
+    expect(el.textContent).toContain('Reserva RT-4821')
+    expect(buttonByText(el, 'Continuar a la carta')?.disabled).toBe(false)
+    expect(el.querySelector('[role="alert"]')).toBeNull()
+  })
+
+  it('un código incorrecto muestra la alerta y marca el campo; se retira al teclear', async () => {
+    const ctx = await toReserva({ validateReservation: vi.fn(() => httpError('InvalidReservationCodeError')) })
+    const { el } = ctx
+    await validate(ctx, 'RT-0000')
+    expect(el.querySelector('[role="alert"]')?.textContent?.trim())
+      .toBe('No encontramos ninguna reserva con ese código. Revísalo o elige una mesa libre.')
+    expect(codeInput(el).getAttribute('aria-invalid')).toBe('true')
+    expect(codeInput(el).classList).toContain('invalid')
+    expect(buttonByText(el, 'Continuar a la carta')?.disabled).toBe(true)
+    await type(ctx, 'RT-00001')
+    expect(el.querySelector('[role="alert"]')).toBeNull()
+    expect(codeInput(el).getAttribute('aria-invalid')).toBe('false')
+  })
+
+  it('un código vacío muestra la alerta sin llamar a la API', async () => {
+    const ctx = await toReserva()
+    await validate(ctx, '   ')
+    expect(ctx.mocks.validateReservation).not.toHaveBeenCalled()
+    expect(ctx.el.querySelector('[role="alert"]')?.textContent?.trim())
+      .toBe('No encontramos ninguna reserva con ese código. Revísalo o elige una mesa libre.')
+  })
+
+  it('"Continuar" ocupa la mesa reservada, la guarda y navega a la carta', async () => {
+    const ctx = await toReserva()
+    await validate(ctx, 'RT-4821')
+    await click(ctx, buttonByText(ctx.el, 'Continuar a la carta')!)
+    expect(ctx.mocks.occupyReserved).toHaveBeenCalledWith('rest-1', 'RT-4821')
+    expect(ctx.cart.tableId()).toBe('t4')
+    expect(ctx.cart.tableNumber()).toBe(4)
+    expect(ctx.navigate).toHaveBeenCalledWith(['/restaurants', 'rest-1'])
+  })
+
+  it('si occupyReserved falla muestra el error y no navega', async () => {
+    const ctx = await toReserva({ occupyReserved: vi.fn(() => httpError('InvalidReservationCodeError')) })
+    await validate(ctx, 'RT-4821')
+    await click(ctx, buttonByText(ctx.el, 'Continuar a la carta')!)
+    expect(ctx.el.querySelector('[role="alert"]')?.textContent?.trim())
+      .toBe('No encontramos ninguna reserva con ese código. Revísalo o elige una mesa libre.')
+    expect(ctx.el.querySelector('.reservation-ok')).toBeNull()
+    expect(ctx.navigate).not.toHaveBeenCalled()
+    expect(ctx.cart.tableId()).toBeNull()
+  })
+
+  it('volver a "Elegir una mesa libre" limpia la reserva validada', async () => {
+    const ctx = await toReserva()
+    await validate(ctx, 'RT-4821')
+    await click(ctx, buttonByText(ctx.el, 'Elegir una mesa libre')!)
+    expect(ctx.el.querySelector('.reservation-ok')).toBeNull()
+    expect(table(ctx.el, 4).getAttribute('aria-pressed')).toBe('false')
+    await click(ctx, buttonByText(ctx.el, 'Tengo una reserva')!)
+    expect(codeInput(ctx.el).value).toBe('')
+    expect(buttonByText(ctx.el, 'Continuar a la carta')?.disabled).toBe(true)
+  })
+
+  it('"Cambiar de mesa" limpia la reserva validada', async () => {
+    const ctx = await toReserva()
+    await validate(ctx, 'RT-4821')
+    await click(ctx, buttonByText(ctx.el, 'Cambiar de mesa')!)
+    expect(ctx.el.querySelector('.reservation-ok')).toBeNull()
+    expect(table(ctx.el, 4).getAttribute('aria-pressed')).toBe('false')
+    expect(codeInput(ctx.el).value).toBe('')
+  })
+})

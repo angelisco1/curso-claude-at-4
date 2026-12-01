@@ -1,14 +1,21 @@
 import { Component, computed, inject, OnInit, signal } from '@angular/core'
 import { ActivatedRoute, Router, RouterLink } from '@angular/router'
+import { Observable } from 'rxjs'
 import { TableService } from '../../core/services/table.service'
 import { RestaurantService } from '../../core/services/restaurant.service'
 import { CartStore } from '../../core/store/cart.store'
-import { PublicTable } from '../../core/models/table.model'
+import { PublicTable, ReservedTable, Table } from '../../core/models/table.model'
 import { Restaurant } from '../../core/models/restaurant.model'
 import { TableMapComponent } from './table-map.component'
 import { BookingStepsComponent } from './booking-steps.component'
 import { SelectedTableInfo, SelectedTablePanelComponent } from './selected-table-panel.component'
-import { GENERIC_ERROR_MESSAGE, isTableUnavailable, TABLE_UNAVAILABLE_MESSAGE } from './table-errors'
+import {
+  GENERIC_ERROR_MESSAGE,
+  INVALID_RESERVATION_MESSAGE,
+  isInvalidReservation,
+  isTableUnavailable,
+  TABLE_UNAVAILABLE_MESSAGE
+} from './table-errors'
 
 type Mode = 'elegir' | 'reserva'
 
@@ -64,6 +71,45 @@ const CHIPS = [
             </div>
           }
 
+          @if (mode() === 'reserva') {
+            <div class="card reservation">
+              <div class="card-head">
+                <h2>Introduce tu código de reserva</h2>
+                <p>Lo encontrarás en el correo o SMS de confirmación. Te asignaremos automáticamente la mesa reservada.</p>
+              </div>
+              <form class="code-form" novalidate (submit)="$event.preventDefault(); validateCode()">
+                <div class="field">
+                  <label for="res-code">Código de reserva</label>
+                  <input
+                    id="res-code"
+                    autocomplete="off"
+                    placeholder="Ej. RT-4821"
+                    [class.invalid]="codeError() !== null"
+                    [attr.aria-invalid]="codeError() !== null"
+                    [attr.aria-describedby]="codeError() ? 'res-code-error' : null"
+                    [value]="code()"
+                    (input)="onCodeInput($event)" />
+                </div>
+                <button type="submit" class="validate" [disabled]="busy()">Validar código</button>
+              </form>
+              @if (codeError()) {
+                <p id="res-code-error" class="alert" role="alert">{{ codeError() }}</p>
+              }
+              @if (reservation(); as r) {
+                <div class="reservation-ok" role="status">
+                  <span class="ok-icon" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"></path></svg>
+                  </span>
+                  <div class="ok-text">
+                    <strong>Reserva confirmada · Mesa M{{ r.number }}</strong>
+                    <span>Hasta {{ r.capacity }} {{ r.capacity === 1 ? 'persona' : 'personas' }}</span>
+                  </div>
+                  <span class="ok-hint">Te la marcamos en la lista ↓</span>
+                </div>
+              }
+            </div>
+          }
+
           @if (actionError()) {
             <p class="alert" role="alert">{{ actionError() }}</p>
           }
@@ -114,6 +160,22 @@ const CHIPS = [
     .free-label { color: var(--text-secondary); font-size: 13px; }
     .alert { margin: 0; color: #fca5a5; font-size: 13px; }
     .loading { margin: 0; color: var(--text-secondary); }
+    .card { background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 14px; }
+    .card-head { display: flex; flex-direction: column; gap: 4px; }
+    .card-head h2 { margin: 0; font-size: 16px; font-weight: 600; }
+    .card-head p { margin: 0; color: var(--text-secondary); }
+    .code-form { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
+    .field { display: flex; flex-direction: column; gap: 6px; flex: 1 1 240px; }
+    .field label { font-size: 13px; color: #c4c7cf; font-weight: 500; }
+    .field input { height: 46px; padding: 0 14px; border-radius: 8px; background: var(--bg-secondary); color: var(--text-primary); font-size: 15px; letter-spacing: 0.06em; border: 1px solid #33353f; font-family: inherit; }
+    .field input.invalid { border-color: #f87171; }
+    .validate { height: 46px; padding: 0 22px; border: none; border-radius: 8px; background: #3ec15c; color: #0b0c10; font-size: 14px; font-weight: 600; cursor: pointer; font-family: inherit; }
+    .reservation-ok { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; padding: 16px; border-radius: 10px; background: rgba(74,222,128,0.08); border: 1px solid #2f6b44; }
+    .ok-icon { width: 40px; height: 40px; border-radius: 50%; background: #3ec15c; color: #0b0c10; display: flex; align-items: center; justify-content: center; flex: none; }
+    .ok-text { display: flex; flex-direction: column; gap: 2px; flex: 1 1 200px; }
+    .ok-text strong { font-size: 15px; }
+    .ok-text span { color: #c4c7cf; }
+    .ok-hint { font-size: 13px; color: var(--green-light); }
   `]
 })
 export class TableSelectionComponent implements OnInit {
@@ -135,6 +197,9 @@ export class TableSelectionComponent implements OnInit {
   readonly selectedId = signal<string | null>(null)
   readonly actionError = signal<string | null>(null)
   readonly busy = signal(false)
+  readonly code = signal('')
+  readonly codeError = signal<string | null>(null)
+  readonly reservation = signal<(ReservedTable & { code: string }) | null>(null)
 
   readonly subtitle = computed(() => {
     const address = this.restaurant()?.address
@@ -145,6 +210,10 @@ export class TableSelectionComponent implements OnInit {
   readonly selectedTable = computed(() => this.tables().find(t => t.id === this.selectedId()) ?? null)
 
   readonly selectedInfo = computed<SelectedTableInfo | null>(() => {
+    const reservation = this.reservation()
+    if (reservation) {
+      return { number: reservation.number, capacity: reservation.capacity, origin: `Reserva ${reservation.code}` }
+    }
     const table = this.selectedTable()
     return table ? { number: table.number, capacity: table.capacity, origin: 'Elegida en sala' } : null
   })
@@ -178,8 +247,40 @@ export class TableSelectionComponent implements OnInit {
     if (this.mode() === mode) return
     this.mode.set(mode)
     this.people.set(0)
+    this.actionError.set(null)
+    this.clearSelection()
+  }
+
+  onCodeInput(event: Event): void {
+    const input = event.target as HTMLInputElement
+    const value = input.value.toUpperCase()
+    input.value = value
+    this.code.set(value)
+    this.codeError.set(null)
+  }
+
+  validateCode(): void {
+    const code = this.code().trim()
+    this.reservation.set(null)
     this.selectedId.set(null)
     this.actionError.set(null)
+    if (!code) {
+      this.codeError.set(INVALID_RESERVATION_MESSAGE)
+      return
+    }
+    this.busy.set(true)
+    this.tableService.validateReservation(this.restaurantId(), code).subscribe({
+      next: table => {
+        this.busy.set(false)
+        this.codeError.set(null)
+        this.reservation.set({ ...table, code })
+        this.selectedId.set(table.id)
+      },
+      error: err => {
+        this.busy.set(false)
+        this.codeError.set(isInvalidReservation(err) ? INVALID_RESERVATION_MESSAGE : GENERIC_ERROR_MESSAGE)
+      }
+    })
   }
 
   setPeople(people: number): void {
@@ -197,32 +298,55 @@ export class TableSelectionComponent implements OnInit {
 
   clearSelection(): void {
     this.selectedId.set(null)
+    this.reservation.set(null)
+    this.code.set('')
+    this.codeError.set(null)
   }
 
   continueToMenu(): void {
-    const table = this.selectedTable()
-    if (!table || this.busy()) return
+    if (this.busy()) return
     const restaurantId = this.restaurantId()
-    const people = this.people() === 0 ? undefined : this.people()
+    const reservation = this.reservation()
+    const table = this.selectedTable()
+    let request: Observable<Table>
+    let chosen: { id: string; number: number }
+    if (reservation) {
+      request = this.tableService.occupyReserved(restaurantId, reservation.code)
+      chosen = reservation
+    } else if (table) {
+      const people = this.people() === 0 ? undefined : this.people()
+      request = this.tableService.occupy(restaurantId, table.id, people)
+      chosen = table
+    } else {
+      return
+    }
     this.busy.set(true)
     this.actionError.set(null)
-    this.tableService.occupy(restaurantId, table.id, people).subscribe({
+    request.subscribe({
       next: () => {
         this.busy.set(false)
-        this.cartStore.selectTable(restaurantId, table.id, table.number)
+        this.cartStore.selectTable(restaurantId, chosen.id, chosen.number)
         this.router.navigate(['/restaurants', restaurantId])
       },
       error: err => {
         this.busy.set(false)
-        if (isTableUnavailable(err)) {
-          this.actionError.set(TABLE_UNAVAILABLE_MESSAGE)
-          this.selectedId.set(null)
-          this.loadTables()
-        } else {
-          this.actionError.set(GENERIC_ERROR_MESSAGE)
-        }
+        this.handleOccupyError(err, reservation !== null)
       }
     })
+  }
+
+  private handleOccupyError(err: unknown, withReservation: boolean): void {
+    if (withReservation && isInvalidReservation(err)) {
+      this.actionError.set(INVALID_RESERVATION_MESSAGE)
+    } else if (isTableUnavailable(err)) {
+      this.actionError.set(TABLE_UNAVAILABLE_MESSAGE)
+    } else {
+      this.actionError.set(GENERIC_ERROR_MESSAGE)
+      return
+    }
+    this.selectedId.set(null)
+    this.reservation.set(null)
+    this.loadTables()
   }
 
   private loadTables(): void {
