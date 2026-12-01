@@ -22,7 +22,7 @@ Terminología del dominio y conceptos técnicos utilizados en el proyecto Restte
 
 Dos particularidades del modelo que conviene tener presentes:
 
-- **Los clientes son `Employee`.** No hay entidad ni tabla de clientes: un cliente es una fila de `employees` con `role = 'cliente'` y `restaurant_id = null`. Por eso el login es el mismo endpoint para todos y la respuesta se llama `employee` incluso al registrarse como cliente.
+- **Los clientes tienen su propia tabla.** Existe una entidad `Customer` con tabla `customers` separada de `employees`; el login de clientes usa el endpoint `/api/v1/customers/login` y la respuesta se llama `customer`.
 - **Cada unidad pedida es un `OrderItem`.** Al crear un pedido con 3 unidades de un plato se generan 3 filas con `quantity: 1`, para que cocina pueda marcar el estado de cada una por separado.
 
 ### Roles
