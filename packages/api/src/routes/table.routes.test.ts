@@ -226,3 +226,69 @@ describe('ocupación de mesa libre', () => {
         expect((await request(app).patch(`${base()}/${created.id}/status`).send({ status: 'libre' })).status).toBe(401)
     })
 })
+
+describe('reservas', () => {
+    async function reserveTable(restaurantId = 'r1') {
+        const created = await createTable({ description: 'Reservada', capacity: 6 }, restaurantId)
+        const res = await request(app)
+            .patch(`${base(restaurantId)}/${created.id}/status`)
+            .set('Authorization', admin)
+            .send({ status: 'reservada' })
+        return res.body as { id: string, number: number, reservationCode: string }
+    }
+
+    it('validate-reservation devuelve los datos públicos y la mesa sigue reservada', async () => {
+        const reserved = await reserveTable()
+
+        const res = await request(app)
+            .post(`${base()}/validate-reservation`)
+            .set('Authorization', cliente)
+            .send({ code: reserved.reservationCode })
+        expect(res.status).toBe(200)
+        expect(res.body).toEqual({ id: reserved.id, number: reserved.number, description: 'Reservada', capacity: 6 })
+
+        const detail = await request(app).get(`${base()}/${reserved.id}`).set('Authorization', admin)
+        expect(detail.body).toMatchObject({ status: 'reservada', reservationCode: reserved.reservationCode })
+    })
+
+    it('validate-reservation acepta el código en minúsculas', async () => {
+        const reserved = await reserveTable()
+        const res = await request(app)
+            .post(`${base()}/validate-reservation`)
+            .set('Authorization', cliente)
+            .send({ code: reserved.reservationCode.toLowerCase() })
+        expect(res.status).toBe(200)
+    })
+
+    it('validate-reservation con código inexistente, vacío o de otro restaurante responde 400', async () => {
+        const other = await reserveTable('r2')
+        for (const code of ['RT-0000', '', other.reservationCode]) {
+            const res = await request(app).post(`${base()}/validate-reservation`).set('Authorization', cliente).send({ code })
+            expect(res.status).toBe(400)
+            expect(res.body).toEqual({ error: 'InvalidReservationCodeError', message: expect.any(String) })
+        }
+    })
+
+    it('occupy-reserved ocupa la mesa sin código y repetirlo responde 400', async () => {
+        const reserved = await reserveTable()
+
+        const res = await request(app)
+            .post(`${base()}/occupy-reserved`)
+            .set('Authorization', cliente)
+            .send({ code: reserved.reservationCode })
+        expect(res.status).toBe(200)
+        expect(res.body).toMatchObject({ id: reserved.id, status: 'ocupada', reservationCode: null })
+
+        const again = await request(app)
+            .post(`${base()}/occupy-reserved`)
+            .set('Authorization', cliente)
+            .send({ code: reserved.reservationCode })
+        expect(again.status).toBe(400)
+        expect(again.body.error).toBe('InvalidReservationCodeError')
+    })
+
+    it('sin token responde 401 en ambas rutas', async () => {
+        expect((await request(app).post(`${base()}/validate-reservation`).send({ code: 'RT-1234' })).status).toBe(401)
+        expect((await request(app).post(`${base()}/occupy-reserved`).send({ code: 'RT-1234' })).status).toBe(401)
+    })
+})

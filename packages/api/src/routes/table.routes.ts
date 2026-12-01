@@ -13,6 +13,10 @@ const STAFF = ['admin', 'manager', 'camarero']
 
 const router = Router({ mergeParams: true })
 
+// Rutas fijas antes de las que llevan :id
+router.post('/validate-reservation', authenticate, tableController.validateReservation)
+router.post('/occupy-reserved', authenticate, tableController.occupyReserved)
+
 router.post('/', authenticate, authorize(['admin']), tableController.create)
 router.get('/', authenticate, authorize(STAFF), tableController.getAll)
 router.get('/:id', authenticate, authorize(STAFF), tableController.getById)

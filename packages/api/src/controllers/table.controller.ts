@@ -89,6 +89,24 @@ export class TableController {
         }
     }
 
+    validateReservation = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+        try {
+            const table = await this.tableService.validateReservation(req.params.restaurantId as string, req.body?.code)
+            res.status(200).json(table)
+        } catch (error) {
+            next(error)
+        }
+    }
+
+    occupyReserved = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+        try {
+            const table = await this.tableService.occupyReserved(req.params.restaurantId as string, req.body?.code)
+            res.status(200).json(this.toJSON(table))
+        } catch (error) {
+            next(error)
+        }
+    }
+
     private toJSON(table: Table) {
         return {
             id: table.id,
