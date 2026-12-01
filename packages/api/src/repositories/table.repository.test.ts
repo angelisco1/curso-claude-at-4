@@ -93,4 +93,57 @@ describe('SqliteTableRepository (Integration)', () => {
             expect(await repo.findById('t3')).toBeNull()
         })
     })
+
+    describe('reservas y ocupación atómica', () => {
+        beforeAll(async () => {
+            await repo.save(buildTable({ id: 'res-a', number: 20, status: 'reservada', reservationCode: 'RT-4821' }))
+            await repo.save(buildTable({ id: 'res-b', restaurantId: 'r2', number: 20, status: 'reservada', reservationCode: 'RT-7777' }))
+            await repo.save(buildTable({ id: 'libre-a', number: 21, status: 'libre', reservationCode: null }))
+            await repo.save(buildTable({ id: 'ocupada-con-codigo', number: 22, status: 'ocupada', reservationCode: 'RT-5555' }))
+        })
+
+        it('encuentra la mesa reservada por código sin distinguir mayúsculas', async () => {
+            const found = await repo.findByReservationCode('r1', 'rt-4821')
+            expect(found?.id).toBe('res-a')
+        })
+
+        it('devuelve null si el código es de otro restaurante', async () => {
+            expect(await repo.findByReservationCode('r1', 'RT-7777')).toBeNull()
+        })
+
+        it('devuelve null si el código no existe', async () => {
+            expect(await repo.findByReservationCode('r1', 'RT-0000')).toBeNull()
+        })
+
+        it('devuelve null si la mesa con ese código no está reservada', async () => {
+            expect(await repo.findByReservationCode('r1', 'RT-5555')).toBeNull()
+        })
+
+        it('ocupa una mesa libre una sola vez', async () => {
+            const now = new Date().toISOString()
+            expect(await repo.occupyIfStatus('libre-a', 'libre', now)).toBe(true)
+
+            const found = await repo.findById('libre-a')
+            expect(found?.status).toBe('ocupada')
+            expect(found?.updatedAt).toBe(now)
+
+            expect(await repo.occupyIfStatus('libre-a', 'libre', now)).toBe(false)
+        })
+
+        it('no ocupa si la mesa no está en el estado esperado', async () => {
+            expect(await repo.occupyIfStatus('res-a', 'libre', new Date().toISOString())).toBe(false)
+            const found = await repo.findById('res-a')
+            expect(found?.status).toBe('reservada')
+            expect(found?.reservationCode).toBe('RT-4821')
+        })
+
+        it('ocupa una mesa reservada y borra su código', async () => {
+            expect(await repo.occupyIfStatus('res-a', 'reservada', new Date().toISOString())).toBe(true)
+            const found = await repo.findById('res-a')
+            expect(found?.status).toBe('ocupada')
+            expect(found?.reservationCode).toBeNull()
+
+            expect(await repo.occupyIfStatus('res-a', 'reservada', new Date().toISOString())).toBe(false)
+        })
+    })
 })
