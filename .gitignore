@@ -10,6 +10,7 @@ dist/
 
 # Playwright
 packages/web-admin/e2e/.artifacts/
+packages/web-clientes/e2e/.artifacts/
 packages/web-admin/playwright-report/
 packages/web-admin/test-results/
 .claude/worktrees/

@@ -1,0 +1,32 @@
+.table-number {
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.reservation-code {
+  font-family: monospace;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.badge-libre {
+  background: var(--green-glow);
+  color: var(--green-light);
+}
+
+.badge-ocupada {
+  background: var(--red-glow);
+  color: var(--red);
+}
+
+.badge-reservada {
+  background: rgba(250, 204, 21, 0.15);
+  color: var(--yellow);
+}
+
+.status-select {
+  min-width: 120px;
+  padding: 6px 10px;
+  font-size: 13px;
+  appearance: none;
+}

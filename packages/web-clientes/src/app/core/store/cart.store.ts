@@ -11,6 +11,40 @@ export interface Dish {
   ingredients: { ingredientId: string; quantity: number }[]
 }
 
+export interface SelectedTable {
+  restaurantId: string
+  tableId: string
+  tableNumber: number
+}
+
+const TABLE_STORAGE_KEY = 'resttek.clientes.table'
+
+function readStoredTable(): SelectedTable | null {
+  try {
+    const raw = sessionStorage.getItem(TABLE_STORAGE_KEY)
+    if (!raw) return null
+    const value = JSON.parse(raw)
+    if (typeof value?.restaurantId === 'string' && typeof value?.tableId === 'string' && typeof value?.tableNumber === 'number') {
+      return { restaurantId: value.restaurantId, tableId: value.tableId, tableNumber: value.tableNumber }
+    }
+    return null
+  } catch {
+    return null
+  }
+}
+
+function writeStoredTable(table: SelectedTable | null): void {
+  try {
+    if (table) {
+      sessionStorage.setItem(TABLE_STORAGE_KEY, JSON.stringify(table))
+    } else {
+      sessionStorage.removeItem(TABLE_STORAGE_KEY)
+    }
+  } catch {
+    // Almacenamiento no disponible: la mesa solo se conserva en memoria
+  }
+}
+
 export interface CartItem {
   dish: Dish
   quantity: number
@@ -21,9 +55,13 @@ export interface CartItem {
 export class CartStore {
   private readonly _items = signal<CartItem[]>([])
   private readonly _restaurantId = signal<string | null>(null)
+  private readonly _table = signal<SelectedTable | null>(readStoredTable())
 
   readonly items = this._items.asReadonly()
   readonly restaurantId = this._restaurantId.asReadonly()
+  readonly tableId = computed(() => this._table()?.tableId ?? null)
+  readonly tableNumber = computed(() => this._table()?.tableNumber ?? null)
+  readonly tableRestaurantId = computed(() => this._table()?.restaurantId ?? null)
 
   readonly total = computed(() =>
     this._items().reduce((sum, item) => sum + item.dish.price * item.quantity, 0)
@@ -34,6 +72,9 @@ export class CartStore {
   )
 
   addItem(dish: Dish, quantity: number = 1, notes: string = ''): void {
+    if (this.tableRestaurantId() && this.tableRestaurantId() !== dish.restaurantId) {
+      this.clearTable()
+    }
     if (this._restaurantId() && this._restaurantId() !== dish.restaurantId) {
       this._items.set([])
     }
@@ -77,5 +118,20 @@ export class CartStore {
   clear(): void {
     this._items.set([])
     this._restaurantId.set(null)
+  }
+
+  selectTable(restaurantId: string, tableId: string, tableNumber: number): void {
+    if (this._restaurantId() && this._restaurantId() !== restaurantId) {
+      this._items.set([])
+      this._restaurantId.set(null)
+    }
+    const table = { restaurantId, tableId, tableNumber }
+    this._table.set(table)
+    writeStoredTable(table)
+  }
+
+  clearTable(): void {
+    this._table.set(null)
+    writeStoredTable(null)
   }
 }

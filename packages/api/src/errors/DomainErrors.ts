@@ -162,3 +162,63 @@ export class OrderNotFoundError extends AppError {
   }
 }
 
+
+export class InvalidTableStatusError extends AppError {
+  constructor(message?: string) {
+    super(message ?? 'Estado de mesa inválido')
+  }
+}
+
+export class TableNotFoundError extends AppError {
+  constructor() {
+    super('Mesa no encontrada')
+  }
+}
+
+export class TableNotAvailableError extends AppError {
+  constructor() {
+    super('La mesa ya no está libre')
+  }
+}
+
+export class InvalidTableCapacityError extends AppError {
+  constructor() {
+    super('La capacidad de la mesa debe ser un número entero mayor o igual que 1')
+  }
+}
+
+export class InvalidTableNumberError extends AppError {
+  constructor() {
+    super('El número de mesa debe ser un número entero mayor que 0')
+  }
+}
+
+export class DuplicatedTableNumberError extends AppError {
+  constructor() {
+    super('Ya existe una mesa con ese número en el restaurante')
+  }
+}
+
+export class TableInUseError extends AppError {
+  constructor() {
+    super('No se puede borrar una mesa ocupada')
+  }
+}
+
+export class InvalidReservationCodeError extends AppError {
+  constructor() {
+    super('El código de reserva no es válido')
+  }
+}
+
+export class InvalidOrderTableError extends AppError {
+  constructor() {
+    super('La mesa del pedido no existe, no pertenece al restaurante o no está ocupada')
+  }
+}
+
+export class InvalidPeopleCountError extends AppError {
+  constructor() {
+    super('El número de personas debe ser un entero mayor o igual que 1 y no superar la capacidad de la mesa')
+  }
+}

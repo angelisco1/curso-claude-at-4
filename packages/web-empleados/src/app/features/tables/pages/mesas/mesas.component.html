@@ -1,0 +1,53 @@
+<div class="page-header">
+  <h1>Mesas</h1>
+</div>
+
+@if (tableStore.loading() && tableStore.tables().length === 0) {
+  <div class="spinner"></div>
+}
+
+@if (tableStore.error()) {
+  <div class="alert-error">{{ tableStore.error() }}</div>
+}
+
+@if (!tableStore.loading() || tableStore.tables().length > 0) {
+  @if (tableStore.tables().length === 0) {
+    <div class="empty-state">
+      <p>No hay mesas en este restaurante</p>
+    </div>
+  } @else {
+    <div class="tables-grid">
+      @for (table of tableStore.tables(); track table.id) {
+        <div class="table-card">
+          <div class="table-header">
+            <span class="table-title">Mesa {{ table.number }}</span>
+            <span [class]="getStatusClass(table.status)">{{ table.status }}</span>
+          </div>
+          <p class="table-description">{{ table.description }}</p>
+          <p class="table-capacity">Capacidad: {{ table.capacity }}</p>
+          @if (table.status === 'reservada' && table.reservationCode) {
+            <p class="table-code">Código de reserva: <strong>{{ table.reservationCode }}</strong></p>
+          }
+          @if (table.status === 'ocupada') {
+            <div class="table-orders">
+              @for (item of itemsByTable().get(table.id) ?? []; track item.id) {
+                <div class="order-item">
+                  <span class="item-name">{{ item.quantity }}x {{ item.dishName || 'Producto' }}</span>
+                  <span [class]="getStatusClass(item.status)">{{ item.status }}</span>
+                </div>
+              } @empty {
+                <p class="no-orders">Sin pedidos todavía</p>
+              }
+            </div>
+          }
+          <label class="status-label" [for]="'status-' + table.id">Estado de la mesa {{ table.number }}</label>
+          <select [id]="'status-' + table.id" class="status-select" (change)="changeStatus(table, $event)">
+            @for (status of statuses; track status) {
+              <option [value]="status" [selected]="status === table.status">{{ status }}</option>
+            }
+          </select>
+        </div>
+      }
+    </div>
+  }
+}

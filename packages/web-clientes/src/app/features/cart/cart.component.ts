@@ -3,6 +3,7 @@ import { Router, RouterLink } from '@angular/router'
 import { DecimalPipe } from '@angular/common'
 import { CartStore } from '../../core/store/cart.store'
 import { OrderService } from '../../core/services/order.service'
+import { apiErrorCode } from '../tables/table-errors'
 
 @Component({
   selector: 'app-cart',
@@ -45,6 +46,9 @@ import { OrderService } from '../../core/services/order.service'
 
           <aside class="order-summary card">
             <h3>Resumen</h3>
+            @if (cartStore.tableNumber() !== null) {
+              <p class="table-info">Mesa M{{ cartStore.tableNumber() }}</p>
+            }
             <div class="summary-row">
               <span>Items ({{ cartStore.itemCount() }})</span>
               <span>{{ cartStore.total() | number:'1.2-2' }} €</span>
@@ -64,7 +68,12 @@ import { OrderService } from '../../core/services/order.service'
               }
             </button>
             @if (error()) {
-              <p class="error-msg">{{ error() }}</p>
+              <p class="error-msg" role="alert">
+                {{ error() }}
+                @if (tableRejectedFor(); as rid) {
+                  <a [routerLink]="['/restaurants', rid, 'table']">Elegir mesa</a>
+                }
+              </p>
             }
           </aside>
         </div>
@@ -160,6 +169,16 @@ import { OrderService } from '../../core/services/order.service'
       font-size: 18px;
       color: var(--text-primary);
     }
+    .table-info {
+      margin: 0 0 12px;
+      color: var(--green-light);
+      font-weight: 600;
+    }
+    .error-msg a {
+      display: block;
+      margin-top: 6px;
+      color: var(--green-light);
+    }
     .error-msg {
       color: var(--red);
       text-align: center;
@@ -175,6 +194,7 @@ export class CartComponent {
 
   readonly loading = signal(false)
   readonly error = signal<string | null>(null)
+  readonly tableRejectedFor = signal<string | null>(null)
 
   increment(dishId: string): void {
     const item = this.cartStore.items().find(i => i.dish.id === dishId)
@@ -200,6 +220,8 @@ export class CartComponent {
 
     this.loading.set(true)
     this.error.set(null)
+    this.tableRejectedFor.set(null)
+    const tableId = this.cartStore.tableRestaurantId() === restaurantId ? this.cartStore.tableId() : null
 
     const items = this.cartStore.items().map(item => ({
       dishId: item.dish.id,
@@ -207,13 +229,19 @@ export class CartComponent {
       notes: item.notes || null
     }))
 
-    this.orderService.createOrder(restaurantId, items).subscribe({
+    this.orderService.createOrder(restaurantId, tableId, items).subscribe({
       next: (order) => {
         this.cartStore.clear()
         this.router.navigate(['/orders', order.id])
       },
       error: (err) => {
-        this.error.set('Error al confirmar el pedido. Inténtalo de nuevo.')
+        if (apiErrorCode(err) === 'InvalidOrderTableError') {
+          this.cartStore.clearTable()
+          this.tableRejectedFor.set(restaurantId)
+          this.error.set('Tu mesa ya no es válida. Vuelve a elegir mesa.')
+        } else {
+          this.error.set('Error al confirmar el pedido. Inténtalo de nuevo.')
+        }
         this.loading.set(false)
       }
     })
