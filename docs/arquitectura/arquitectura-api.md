@@ -51,7 +51,7 @@ contexts/employee/
 
 `contexts/shared/` no es un bounded context de negocio: contiene el value object `Email` y los middlewares y el `errorHandler` de Express.
 
-### 2. Por capas → `restaurant`, `dish`, `ingredient`, `order`
+### 2. Por capas → `restaurant`, `dish`, `ingredient`, `order`, `table`
 
 El resto de dominios **no** usan bounded contexts. Se organizan en carpetas transversales por tipo de fichero:
 
@@ -66,7 +66,7 @@ src/
 
 Con un fichero por dominio en cada carpeta: `models/dish.model.ts`, `services/dish.service.ts`, `repositories/dish.repository.ts`, etc.
 
-**Diferencia clave**: aquí no hay entidades de dominio con comportamiento. `Restaurant`, `Dish`, `Ingredient` y `Order` son `interface` planas; la validación vive en los servicios y en funciones sueltas del modelo.
+**Diferencia clave**: aquí no hay entidades de dominio con comportamiento. `Restaurant`, `Dish`, `Ingredient`, `Order` y `Table` son `interface` planas; la validación vive en los servicios y en funciones sueltas del modelo.
 
 ---
 
@@ -272,6 +272,7 @@ Todos cuelgan de `/api/v1`. La columna **Roles** indica qué valores de `req.use
 | `GET` | `/api/v1/public/restaurants` | Listado de restaurantes para la app de clientes |
 | `GET` | `/api/v1/public/restaurants/:id` | Detalle de restaurante |
 | `GET` | `/api/v1/public/restaurants/:restaurantId/dishes` | Carta pública del restaurante |
+| `GET` | `/api/v1/public/restaurants/:restaurantId/tables` | **Todas** las mesas del restaurante ordenadas por número, solo con `id`, `number`, `description`, `capacity` y `status` (nunca el código de reserva). Restaurante sin mesas → `[]` |
 
 ### Restaurantes
 
@@ -310,6 +311,34 @@ Todos cuelgan de `/api/v1`. La columna **Roles** indica qué valores de `req.use
 
 Los ingredientes son **más restrictivos** que los platos: solo `admin` puede crear, editar o borrar.
 
+### Mesas
+
+| Método | Ruta | Roles |
+| --- | --- | --- |
+| `POST` | `/api/v1/restaurants/:restaurantId/tables` | admin — cuerpo `{ number, description?, capacity }`; estado inicial `libre`. 201 |
+| `GET` | `/api/v1/restaurants/:restaurantId/tables` | admin, manager, camarero — ordenadas por número, con `reservationCode` |
+| `GET` | `/api/v1/restaurants/:restaurantId/tables/:id` | admin, manager, camarero |
+| `PUT` | `/api/v1/restaurants/:restaurantId/tables/:id` | admin — cuerpo `{ number, description?, capacity }`; no toca estado ni código |
+| `DELETE` | `/api/v1/restaurants/:restaurantId/tables/:id` | admin — 204; 400 `TableInUseError` si está `ocupada` |
+| `PATCH` | `/api/v1/restaurants/:restaurantId/tables/:id/status` | admin, manager, camarero — cuerpo `{ status }` |
+| `POST` | `/api/v1/restaurants/:restaurantId/tables/:id/occupy` | autenticado — cuerpo opcional `{ people }` |
+| `POST` | `/api/v1/restaurants/:restaurantId/tables/validate-reservation` | autenticado — cuerpo `{ code }`; no modifica nada |
+| `POST` | `/api/v1/restaurants/:restaurantId/tables/occupy-reserved` | autenticado — cuerpo `{ code }` |
+
+El `cocinero` (y el `cliente`) no tiene acceso a la gestión de mesas: recibe 403 en el CRUD y en el cambio de estado.
+
+Modelo `Table` en JSON: `id`, `restaurantId`, `number` (entero > 0, único por restaurante), `description` (siempre string, `''` si no se indica), `capacity` (entero >= 1), `status` (`libre` | `ocupada` | `reservada`), `reservationCode` (`RT-` + 4 dígitos o `null`), `createdAt`, `updatedAt` (ISO 8601). `number`, `capacity` y `people` deben llegar como números JSON: un string como `"5"` se rechaza.
+
+Reglas de negocio:
+
+- Una mesa de **otro restaurante** distinto del `:restaurantId` de la URL se trata como inexistente: 404 `TableNotFoundError` en todos los endpoints con `:id`.
+- **Código de reserva**: al pasar a `reservada` el servicio genera `RT-` + 4 dígitos, único entre las mesas reservadas del restaurante; al salir de `reservada` se borra; repetir `reservada` conserva el código. Repetir cualquier estado responde 200. Un `status` ausente o desconocido es 400 `InvalidTableStatusError`.
+- **Ocupación atómica**: `occupy` (desde `libre`) y `occupy-reserved` (desde `reservada`) usan un único `UPDATE ... WHERE status = ?`; si dos clientes lo intentan a la vez, solo uno lo consigue. Ambos devuelven el `Table` completo ya `ocupada` y con `reservationCode: null`.
+- `occupy`: 400 `InvalidPeopleCountError` si `people` viene y no es un entero entre 1 y la capacidad; 400 `TableNotAvailableError` si la mesa ya no está `libre` (incluida una `reservada`).
+- `validate-reservation` devuelve `{ id, number, description, capacity }` de la mesa `reservada` con ese código (sin distinguir mayúsculas ni espacios alrededor). Un código vacío, inexistente, de otro restaurante o de una mesa que ya no está reservada da siempre el mismo 400 `InvalidReservationCodeError`, igual que repetir `occupy-reserved`.
+
+`validate-reservation` y `occupy-reserved` se declaran en `table.routes.ts` antes de las rutas con `:id`.
+
 ### Pedidos
 
 | Método | Ruta | Roles |
@@ -323,6 +352,8 @@ Los ingredientes son **más restrictivos** que los platos: solo `admin` puede cr
 Ninguna ruta de pedidos aplica `authorize()`: cualquier usuario autenticado puede cambiar el estado de cualquier ítem.
 
 `GET /orders/active` devuelve los pedidos del restaurante que tengan **al menos un ítem** en estado distinto de `entregado`.
+
+Si el pedido trae `tableId`, la mesa debe existir, pertenecer al `restaurantId` del pedido y estar `ocupada`; si no, responde 400 `{ error: 'InvalidOrderTableError', message }` y no se guarda nada. Para ello `OrderService` recibe también el `TableRepository`.
 
 Al crear un pedido, el servicio **expande las cantidades**: un ítem con `quantity: 3` se guarda como 3 filas de `order_items` con `quantity: 1` cada una, para poder seguir el estado de cada unidad por separado.
 
@@ -345,7 +376,7 @@ Ambos responden directamente, sin pasar por el `errorHandler`.
 
 Jerarquía: `Error` → `AppError` (abstracta) → errores específicos en `errors/DomainErrors.ts`. `AppError` asigna `this.name = this.constructor.name`, y el `errorHandler` decide el código HTTP a partir de ese nombre:
 
-- **404**: `EmployeeNotFoundError`, `RestaurantNotFoundError`, `IngredientNotFoundError`, `DishNotFoundError`
+- **404**: `EmployeeNotFoundError`, `RestaurantNotFoundError`, `IngredientNotFoundError`, `DishNotFoundError`, `TableNotFoundError`
 - **401**: `InvalidCredentialsError`
 - **400**: cualquier otro `AppError`
 - **500**: errores no controlados
@@ -353,7 +384,9 @@ Jerarquía: `Error` → `AppError` (abstracta) → errores específicos en `erro
 Dos excepciones que conviene conocer:
 
 - `OrderNotFoundError` **no** está en la lista de 404. Si llegase al `errorHandler` se traduciría a 400.
-- `OrderController` no delega en el `errorHandler`: es el único controlador que **no llama a `next(error)`**, sino que hace su propio `try/catch` y construye la respuesta a mano. Por eso `GET /orders/:id` sí devuelve 404, pero el `PATCH` de estado devuelve 400 para el mismo error.
+- `OrderController` no delega en el `errorHandler`: es el único controlador que **no llama a `next(error)`**, sino que hace su propio `try/catch` y construye la respuesta a mano. Por eso `GET /orders/:id` sí devuelve 404, pero el `PATCH` de estado devuelve 400 para el mismo error. En `POST /orders`, `InvalidOrderTableError` se mapea a mano a `{ error, message }`; el resto de errores de ese endpoint siguen respondiendo `{ error: <mensaje> }`.
+
+Formato del cuerpo de error: el `errorHandler` responde `{ error: <NombreClase>, message }`. Los middlewares `authenticate` (401) y `authorize` (403) responden solo `{ error: 'Unauthorized: ...' }` / `{ error: 'Forbidden: Insufficient permissions' }`, sin `message`.
 
 ---
 
@@ -400,6 +433,7 @@ La ruta del fichero se decide en el constructor: `:memory:` si `NODE_ENV=test`, 
 Con **Vitest** (`npm test` desde la raíz, o `npm run test:watch` dentro de `packages/api`). Los tests son unitarios y conviven con el código que prueban:
 
 - Dominio y casos de uso de `employee`, con dobles en `contexts/employee/application/mocks/`
-- Servicios y repositorios de `restaurant`, `ingredient` y `order`, con dobles en `repositories/mocks/`
+- Servicios y repositorios de `restaurant`, `ingredient`, `order` y `table`, con dobles en `repositories/mocks/`
+- Tests HTTP con `supertest` sobre la `app` (`routes/table.routes.test.ts`, `routes/order.routes.test.ts`): usan la base `:memory:` de `dbConfig` y firman los JWT con `BcryptAuthService.generateToken`
 
-**No hay tests de integración HTTP.** `supertest` figura como dependencia de desarrollo pero no se usa en ningún test, así que las rutas, los middlewares y el `errorHandler` no están cubiertos.
+Los tests HTTP solo cubren las rutas de mesas y la creación de pedidos; el resto de rutas siguen sin tests de integración.

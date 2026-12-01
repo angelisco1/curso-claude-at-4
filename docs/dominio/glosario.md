@@ -17,6 +17,8 @@ Terminología del dominio y conceptos técnicos utilizados en el proyecto Restte
 | **DishIngredient** | Relación entre un plato y un ingrediente, con la cantidad necesaria. |
 | **Order** | Pedido realizado por un cliente. Contiene ítems (platos) y está asociado a un restaurante. |
 | **OrderItem** | Línea de un pedido: un plato con cantidad, notas opcionales y estado. |
+| **Table (Mesa)** | Mesa de un restaurante. Tiene número (único en el restaurante), descripción, capacidad (personas) y estado. Un pedido puede asociarse a una mesa ocupada. |
+| **Código de reserva** | Código `RT-` + 4 dígitos (p. ej. `RT-4821`) que la API genera al marcar una mesa como `reservada` y que el personal comunica al cliente. El cliente lo introduce en web-clientes para ocupar su mesa; deja de existir en cuanto la mesa sale de `reservada`. |
 
 Dos particularidades del modelo que conviene tener presentes:
 
@@ -43,6 +45,16 @@ El valor almacenado es `manager`; "gerente" es solo su traducción en la interfa
 | **preparando** | Ítem siendo preparado en cocina. | cocinero |
 | **listo** | Ítem preparado, listo para servir. | cocinero |
 | **entregado** | Ítem entregado al cliente. Desaparece de las vistas activas. | camarero |
+
+### Estados de Mesa
+
+| Estado | Descripción | Quién lo cambia |
+| --- | --- | --- |
+| **libre** | Mesa disponible. El cliente puede elegirla si su capacidad cubre las personas. | estado inicial; admin, manager o camarero al liberarla |
+| **ocupada** | Mesa en uso. Es la única en la que se aceptan pedidos con `tableId`. | el cliente al continuar a la carta (desde `libre` o con su código desde `reservada`); admin, manager o camarero |
+| **reservada** | Mesa apartada para un cliente; tiene código de reserva. | admin, manager o camarero |
+
+No hay liberación automática: una mesa ocupada vuelve a `libre` solo cuando el personal la cambia.
 
 ### Categorías de Platos
 
