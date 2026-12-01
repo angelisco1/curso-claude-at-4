@@ -4,6 +4,9 @@ import { BcryptAuthService } from '@employee/infrastructure/BcryptAuthService.js
 import { SqliteEmployeeRepository } from '@employee/infrastructure/SqliteEmployeeRepository.js'
 import { Employee } from '@employee/domain/Employee.js'
 
+const seedTableId = (restaurantId: string, number: number) =>
+    `table-${restaurantId}-${String(number).padStart(2, '0')}`
+
 const seed = async () => {
     try {
         await dbConfig.initialize()
@@ -158,11 +161,47 @@ const seed = async () => {
 
         console.log('Restaurant 2 dishes created: 1 dish + 1 drink')
 
+        // Mesas: rest-1 reproduce el plano del diseño "Elegir mesa" (16 mesas)
+        const seedTables: { restaurantId: string, number: number, description: string, capacity: number, status: string, code: string | null }[] = [
+            { restaurantId: 'rest-1', number: 1, description: 'Junto a la ventana', capacity: 2, status: 'libre', code: null },
+            { restaurantId: 'rest-1', number: 2, description: 'Junto a la ventana', capacity: 2, status: 'ocupada', code: null },
+            { restaurantId: 'rest-1', number: 3, description: 'Salón principal', capacity: 4, status: 'libre', code: null },
+            { restaurantId: 'rest-1', number: 4, description: 'Salón principal', capacity: 4, status: 'reservada', code: 'RT-3307' },
+            { restaurantId: 'rest-1', number: 5, description: 'Mesa familiar', capacity: 6, status: 'libre', code: null },
+            { restaurantId: 'rest-1', number: 6, description: 'Salón principal', capacity: 2, status: 'libre', code: null },
+            { restaurantId: 'rest-1', number: 7, description: 'Rincón tranquilo', capacity: 4, status: 'reservada', code: 'RT-4821' },
+            { restaurantId: 'rest-1', number: 8, description: 'Mesa de grupo', capacity: 8, status: 'ocupada', code: null },
+            { restaurantId: 'rest-1', number: 9, description: 'Terraza', capacity: 2, status: 'libre', code: null },
+            { restaurantId: 'rest-1', number: 10, description: 'Terraza', capacity: 3, status: 'libre', code: null },
+            { restaurantId: 'rest-1', number: 11, description: 'Terraza', capacity: 4, status: 'ocupada', code: null },
+            { restaurantId: 'rest-1', number: 12, description: 'Reservado', capacity: 6, status: 'reservada', code: 'RT-1093' },
+            { restaurantId: 'rest-1', number: 13, description: 'Barra', capacity: 1, status: 'libre', code: null },
+            { restaurantId: 'rest-1', number: 14, description: 'Barra', capacity: 1, status: 'ocupada', code: null },
+            { restaurantId: 'rest-1', number: 15, description: 'Barra', capacity: 1, status: 'libre', code: null },
+            { restaurantId: 'rest-1', number: 16, description: 'Salón principal', capacity: 3, status: 'libre', code: null },
+            { restaurantId: 'rest-2', number: 1, description: 'Entrada', capacity: 2, status: 'libre', code: null },
+            { restaurantId: 'rest-2', number: 2, description: 'Entrada', capacity: 2, status: 'ocupada', code: null },
+            { restaurantId: 'rest-2', number: 3, description: 'Salón', capacity: 4, status: 'libre', code: null },
+            { restaurantId: 'rest-2', number: 4, description: 'Salón', capacity: 4, status: 'reservada', code: 'RT-2045' },
+            { restaurantId: 'rest-2', number: 5, description: 'Mesa familiar', capacity: 6, status: 'libre', code: null },
+            { restaurantId: 'rest-2', number: 6, description: 'Mesa de grupo', capacity: 8, status: 'libre', code: null },
+        ]
+
+        for (const table of seedTables) {
+            const now = new Date().toISOString()
+            await dbConfig.run(`
+                INSERT OR IGNORE INTO tables (id, restaurant_id, number, description, capacity, status, reservation_code, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            `, [seedTableId(table.restaurantId, table.number), table.restaurantId, table.number, table.description, table.capacity, table.status, table.code, now, now])
+        }
+
+        console.log('Tables created: 16 in rest-1 and 6 in rest-2')
+
         const order1Id = randomUUID()
         await dbConfig.run(`
             INSERT OR IGNORE INTO orders (id, restaurant_id, table_id, client_id, created_at)
             VALUES (?, ?, ?, ?, ?)
-        `, [order1Id, 'rest-1', '5', null, new Date().toISOString()])
+        `, [order1Id, 'rest-1', seedTableId('rest-1', 8), null, new Date().toISOString()])
 
         for (let i = 0; i < 2; i++) {
             await dbConfig.run(`
@@ -211,6 +250,9 @@ const seed = async () => {
         console.log('  Cocinero: cocinero2@resttek.com / cocinero2@resttek.com')
         console.log('  Camarero: camarero3@resttek.com / camarero3@resttek.com')
         console.log('  Gerente: gerente2@resttek.com / gerente2@resttek.com')
+        console.log('\nCódigos de reserva:')
+        console.log('  rest-1: RT-4821 (M7), RT-1093 (M12), RT-3307 (M4)')
+        console.log('  rest-2: RT-2045 (M4)')
         console.log('\nClientes:')
         console.log('  cliente1@resttek.com / cliente1@resttek.com')
         console.log('  cliente2@resttek.com / cliente2@resttek.com')
