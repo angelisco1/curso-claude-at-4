@@ -56,3 +56,47 @@ jobs:
 
       - name: Compilar ${{ matrix.app }}
         run: npm run build -w @resttek/${{ matrix.app }}
+
+  docs-review:
+    name: docs-review
+    needs: [tests, build]
+    # PRs de forks y de dependabot no tienen acceso a los secretos: se omite la revisión
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+      id-token: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Revisar coherencia con la documentación
+        id: claude-review
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          prompt: |
+            REPO: ${{ github.repository }}
+            PR NUMBER: ${{ github.event.pull_request.number }}
+
+            Eres el revisor de coherencia con la documentación de este proyecto.
+            Lee `CLAUDE.md`, `docs/arquitectura/` y `docs/dominio/`, y obtén los
+            cambios de la PR con `gh pr diff ${{ github.event.pull_request.number }}`.
+
+            Comprueba que los cambios de la PR siguen en sintonía con lo que indica
+            la documentación: arquitectura de la API (hexagonal en `employee`, por
+            capas en el resto), arquitectura de los frontends, modelo de datos,
+            glosario y convenciones. Si la PR cambia comportamiento, estructura o
+            comandos descritos en la documentación sin actualizarla, también es una
+            incoherencia.
+
+            No modifiques ningún fichero. Devuelve el veredicto con el esquema
+            indicado: `coherente` es true solo si no hay ninguna incoherencia;
+            `hallazgos` lista cada incoherencia (fichero, qué dice la documentación
+            y qué hace el cambio); `resumen` es una frase breve.
+          claude_args: |
+            --allowedTools "Read,Glob,Grep,Bash(gh pr diff:*)"
+            --json-schema '{"type":"object","properties":{"coherente":{"type":"boolean"},"hallazgos":{"type":"array","items":{"type":"string"}},"resumen":{"type":"string"}},"required":["coherente","hallazgos","resumen"]}'
