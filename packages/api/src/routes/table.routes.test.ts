@@ -292,3 +292,33 @@ describe('reservas', () => {
         expect((await request(app).post(`${base()}/occupy-reserved`).send({ code: 'RT-1234' })).status).toBe(401)
     })
 })
+
+describe('listado público de mesas', () => {
+    it('sin token devuelve todas las mesas ordenadas por número y sin código', async () => {
+        const now = new Date().toISOString()
+        await dbConfig.run(
+            'INSERT INTO restaurants (id, name, address, email, phone, owner_first_name, owner_last_name, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            ['r3', 'Restaurante r3', 'Calle Mayor 10', 'r3@resttek.com', '+34 612345678', 'Carlos', 'García', now, now]
+        )
+        const libre = await createTable({ number: 3, capacity: 2 }, 'r3')
+        const reservada = await createTable({ number: 1, capacity: 4 }, 'r3')
+        const ocupada = await createTable({ number: 2, capacity: 6 }, 'r3')
+        await request(app).patch(`${base('r3')}/${reservada.id}/status`).set('Authorization', admin).send({ status: 'reservada' })
+        await request(app).patch(`${base('r3')}/${ocupada.id}/status`).set('Authorization', admin).send({ status: 'ocupada' })
+
+        const res = await request(app).get('/api/v1/public/restaurants/r3/tables')
+
+        expect(res.status).toBe(200)
+        expect(res.body).toEqual([
+            { id: reservada.id, number: 1, description: 'Mesa de prueba', capacity: 4, status: 'reservada' },
+            { id: ocupada.id, number: 2, description: 'Mesa de prueba', capacity: 6, status: 'ocupada' },
+            { id: libre.id, number: 3, description: 'Mesa de prueba', capacity: 2, status: 'libre' }
+        ])
+    })
+
+    it('un restaurante sin mesas devuelve una lista vacía', async () => {
+        const res = await request(app).get('/api/v1/public/restaurants/sin-mesas/tables')
+        expect(res.status).toBe(200)
+        expect(res.body).toEqual([])
+    })
+})

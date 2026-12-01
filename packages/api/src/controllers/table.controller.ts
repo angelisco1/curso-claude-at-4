@@ -107,6 +107,15 @@ export class TableController {
         }
     }
 
+    getPublic = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+        try {
+            const tables = await this.tableService.findPublicByRestaurant(req.params.restaurantId as string)
+            res.status(200).json(tables)
+        } catch (error) {
+            next(error)
+        }
+    }
+
     private toJSON(table: Table) {
         return {
             id: table.id,
