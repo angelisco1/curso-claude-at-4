@@ -1,6 +1,6 @@
 ---
 name: implement-plan
-description: Implementa una issue de GitHub que ya tenga plan (comentado con plan-feature), aplicando TDD estricto tarea a tarea, commiteando cada una, verificando los criterios de aceptación y dejando preparada la PR para revisión. Úsala cuando el usuario pida implementar, ejecutar o desarrollar una issue.
+description: Implementa una issue de GitHub que ya tenga plan (comentado con plan-feature), aplicando TDD estricto tarea a tarea en git worktrees (uno por agente y uno principal de integración), commiteando cada una, verificando los criterios de aceptación y dejando preparada la PR para revisión. Úsala cuando el usuario pida implementar, ejecutar o desarrollar una issue.
 argument-hint: <num_issue>
 ---
 
@@ -19,15 +19,17 @@ Issue a implementar: $ARGUMENTS
 4. **Léelo entero**: objetivo, alcance, contexto, tareas, criterios de aceptación, decisiones y dudas abiertas. Guarda el ID del comentario del plan para actualizarlo después.
 5. **Lee las reglas del proyecto**: `CLAUDE.md` y los docs que apliquen (p. ej. `docs/api/api-pagination.md` si toca paginación).
 6. **Dudas abiertas**: si alguna sin resolver bloquea una tarea, pregúntalo al usuario antes de empezar esa tarea. Si no bloquea, aplica la propuesta por defecto y anótalo en "Decisiones tomadas" del plan.
-7. **Estado del repo**: ejecuta `git status`. Si hay cambios ajenos a la issue sin commitear, avísalo y no los mezcles en los commits (añade al staging solo archivos de la tarea; los cambios sin commitear viajan con el checkout, así que no los pierdas).
-8. **Rama de trabajo** (antes de tocar código):
-   - **Nombre**: `<num>-<breve-descripcion>`, con la descripción en kebab-case, minúsculas, sin tildes, 2-5 palabras, derivada del título de la issue. Ejemplo: issue 42 «Filtrar por precio» → `42-filtrar-por-precio`.
-   - **Si la rama ya existe** (p. ej. al reanudar): haz checkout a ella y no la recrees.
-   - **Si no existe**:
+7. **Estado del repo**: ejecuta `git status`. Si hay cambios ajenos a la issue sin commitear, avísalo y no los mezcles en los commits (añade al staging solo archivos de la tarea). Los cambios sin commitear del checkout original **no viajan** a los worktrees: no los toques ni los pierdas.
+8. **Rama y worktree principal** (antes de tocar código). Toda la implementación se hace en **git worktrees**, nunca en el checkout original:
+   - **Nombre de la rama**: `<num>-<breve-descripcion>`, con la descripción en kebab-case, minúsculas, sin tildes, 2-5 palabras, derivada del título de la issue. Ejemplo: issue 42 «Filtrar por precio» → `42-filtrar-por-precio`.
+   - **Ubicación**: los worktrees van en la carpeta `.claude/worktrees/` del repo, en `.claude/worktrees/<rama>` (p. ej. `.claude/worktrees/42-filtrar-por-precio`). Esa carpeta debe estar en `.gitignore` (`.claude/worktrees/`); si no lo está, añádela y commitéalo aparte, fuera de los commits de las tareas. Comprueba con `git worktree list` cuáles existen.
+   - **Si la rama o su worktree ya existen** (p. ej. al reanudar): reutilízalos (`cd` al worktree) y no los recrees.
+   - **Si no existen**:
      1. Comprueba si existe `development` (`git rev-parse --verify development`).
      2. Si **no existe**, créala desde `main` (`git branch development main`). Si tampoco existe `main` saca de `master` y si no la encuentras, detente y pregunta al usuario cuál es la rama base.
-     3. Crea la rama a partir de `development` y cámbiate a ella (`git checkout -b <nombre> development`).
-   - Confirma con `git branch --show-current` que estás en la rama antes de continuar. Todos los commits van en esa rama; nunca commitees en `main` ni en `development`.
+     3. Crea el **worktree principal** con la rama nueva a partir de `development`: `git worktree add -b <rama> .claude/worktrees/<rama> development`.
+   - Entra en el worktree principal (`cd`) y confirma con `git branch --show-current` que estás en la rama. Si el proyecto lo necesita, instala dependencias en él (`npm install`), ya que un worktree no comparte `node_modules`.
+   - Este **worktree principal** es el lugar donde se integra todo el código de la issue, se resuelven conflictos, se comprueba que todo funciona y desde donde se genera la PR. Nunca commitees en `main` ni en `development`.
 9. **Reanudación**: si el plan ya tiene tareas marcadas `- [x]`, salta esas y continúa por la primera sin marcar.
 10. Cambia el campo `Estado` del plan a `En curso` (ver "Actualizar el plan en la issue").
 
@@ -40,9 +42,21 @@ El plan vive en el comentario de la issue, no en un archivo del repo. Para marca
 
 Los cambios al plan **no se commitean**.
 
+## Trabajo con varios agentes (worktrees)
+
+Si varios agentes van a trabajar en la misma issue (p. ej. repartiéndose tareas independientes del plan):
+
+1. **Un worktree por agente**, nunca compartido, creado desde la rama principal de la issue: `git worktree add -b <rama>-<agente> .claude/worktrees/<rama>-<agente> <rama>` (p. ej. `42-filtrar-por-precio-api`, `42-filtrar-por-precio-admin`). No uses `<rama>/<agente>`: git no permite una rama con ese prefijo si ya existe `<rama>`.
+2. Cada agente trabaja **solo en su worktree**, aplica el bucle por tarea completo (rojo, verde, refactor, verificación, commit) y no toca el worktree principal ni los de otros agentes. Reparte las tareas de modo que se solapen lo mínimo en archivos.
+3. **Integración en el worktree principal**: al terminar cada agente (o cada tarea), desde el worktree principal fusiona su rama (`git merge --no-ff <rama>-<agente>`), respetando el orden de dependencias del plan.
+4. En el worktree principal se **resuelven los conflictos**, se instalan dependencias si hace falta y se ejecuta **toda la suite de tests** tras cada integración. Si la integración rompe algo, se arregla ahí (con commit propio) antes de seguir.
+5. Los criterios de aceptación se verifican **en el worktree principal**, con todo el código integrado, no en los de los agentes.
+6. La marca de tareas en el plan de la issue la actualiza solo el agente coordinador, para evitar pisar el comentario.
+7. Si trabaja un único agente, basta con el worktree principal.
+
 ## Bucle por tarea
 
-Repite para cada tarea no hecha, **en el orden del plan** y de una en una (nunca empieces la siguiente sin haber commiteado la actual):
+Todo el bucle se ejecuta dentro del worktree correspondiente (el principal, o el del agente). Repite para cada tarea no hecha, **en el orden del plan** y de una en una (nunca empieces la siguiente sin haber commiteado la actual):
 
 ### 1. Rojo
 
@@ -94,20 +108,21 @@ Cuando todas las tareas estén hechas:
 
 Con todo verificado, deja la PR lista para revisión:
 
-1. Comprueba que `git status` está limpio (sin cambios tuyos sin commitear) y que estás en la rama de la issue.
+1. Trabaja desde el **worktree principal**: comprueba que todas las ramas de los agentes están integradas en él, que `git status` está limpio (sin cambios tuyos sin commitear), que estás en la rama de la issue y que la suite completa pasa con todo el código junto.
 2. Sube la rama: `git push -u origin <rama>`.
 3. Si ya existe una PR de esa rama (`gh pr list --head <rama>`), no crees otra: actualiza su descripción con `gh pr edit`.
 4. Si no, créala con `gh pr create --base development --head <rama>` (si `development` no existe en el remoto, usa la rama base que hayas usado, normalmente `main`):
    - **Título**: Conventional Commits en español, claro y ≤ 72 caracteres, coherente con la issue.
    - **Cuerpo** (en español): resumen de qué se ha implementado y por qué; lista de cambios principales; cómo se verificó (tests ejecutados y criterios de aceptación cumplidos); decisiones tomadas y dudas abiertas, si las hay; `Closes #<num>` para enlazar la issue. Termina el cuerpo con la línea de atribución que indique el sistema, si la hay.
    - Déjala lista para revisar (no draft), salvo que queden pendientes: en ese caso usa `--draft` y explícalo en el cuerpo.
-5. No hagas merge ni fuerces pushes. Opcionalmente, comenta en la issue la URL de la PR.
+5. No hagas merge de la PR ni fuerces pushes. Opcionalmente, comenta en la issue la URL de la PR.
+6. **Limpieza** (tras subir la rama): elimina los worktrees y ramas locales de los agentes (`git worktree remove <ruta>` y `git branch -d <rama>-<agente>`). Deja el worktree principal hasta que la PR se fusione, e indica su ruta al usuario.
 
 ## Cierre
 
 Resume al usuario, sin ser extenso:
 
-- URL de la PR y rama.
+- URL de la PR, rama y ruta del worktree principal.
 - Tareas completadas y commits creados (`git log --oneline` de la rama).
 - Criterios de aceptación y cómo se verificó cada uno.
 - Decisiones tomadas por tu cuenta y dudas que sigan abiertas.

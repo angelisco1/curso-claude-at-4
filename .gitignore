@@ -12,3 +12,4 @@ dist/
 packages/web-admin/e2e/.artifacts/
 packages/web-admin/playwright-report/
 packages/web-admin/test-results/
+.claude/worktrees/
