@@ -1,5 +1,6 @@
 import { randomUUID } from 'crypto'
 import type { Table } from '@models/table.model.js'
+import { normalizeTableStatus } from '@models/table.model.js'
 import type { TableRepository } from '@repositories/table.repository.js'
 import {
     InvalidTableNumberError,
@@ -23,8 +24,18 @@ export interface UpdateTableDTO {
     capacity: number
 }
 
+export type ReservationCodeGenerator = () => string
+
+export const generateReservationCode: ReservationCodeGenerator = () =>
+    `RT-${Math.floor(Math.random() * 10000).toString().padStart(4, '0')}`
+
+const MAX_CODE_ATTEMPTS = 50
+
 export class TableService {
-    constructor(private readonly tableRepository: TableRepository) {}
+    constructor(
+        private readonly tableRepository: TableRepository,
+        private readonly generateCode: ReservationCodeGenerator = generateReservationCode
+    ) {}
 
     async create(dto: CreateTableDTO): Promise<Table> {
         if (!dto.restaurantId || dto.restaurantId.trim() === '') {
@@ -73,6 +84,28 @@ export class TableService {
         await this.tableRepository.delete(id)
     }
 
+    async updateStatus(restaurantId: string, id: string, status: string): Promise<Table> {
+        const newStatus = normalizeTableStatus(status)
+        const existing = await this.getOrFail(restaurantId, id)
+
+        let reservationCode: string | null = null
+        if (newStatus === 'reservada') {
+            reservationCode = existing.status === 'reservada' && existing.reservationCode
+                ? existing.reservationCode
+                : await this.generateUniqueCode(restaurantId)
+        }
+
+        const updated: Table = {
+            ...existing,
+            status: newStatus,
+            reservationCode,
+            updatedAt: new Date().toISOString()
+        }
+
+        await this.tableRepository.save(updated)
+        return updated
+    }
+
     async findById(restaurantId: string, id: string): Promise<Table | null> {
         const table = await this.tableRepository.findById(id)
         if (!table || table.restaurantId !== restaurantId) return null
@@ -89,6 +122,17 @@ export class TableService {
             throw new TableNotFoundError()
         }
         return table
+    }
+
+    private async generateUniqueCode(restaurantId: string): Promise<string> {
+        const tables = await this.tableRepository.findByRestaurantId(restaurantId)
+        const used = new Set(tables.filter(t => t.status === 'reservada').map(t => t.reservationCode))
+
+        for (let attempt = 0; attempt < MAX_CODE_ATTEMPTS; attempt++) {
+            const code = this.generateCode()
+            if (!used.has(code)) return code
+        }
+        throw new Error('No se pudo generar un código de reserva único')
     }
 
     private async ensureNumberIsFree(table: Table): Promise<void> {

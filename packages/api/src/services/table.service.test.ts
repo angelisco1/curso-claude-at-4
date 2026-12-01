@@ -7,7 +7,8 @@ import {
     DuplicatedTableNumberError,
     RestaurantIdRequiredError,
     TableNotFoundError,
-    TableInUseError
+    TableInUseError,
+    InvalidTableStatusError
 } from '@errors/DomainErrors.js'
 
 describe('TableService', () => {
@@ -139,6 +140,65 @@ describe('TableService', () => {
 
             const tables = await service.findByRestaurantId('r1')
             expect(tables.map(t => t.number)).toEqual([1, 3])
+        })
+    })
+
+    describe('updateStatus', () => {
+        it('cambia el estado normalizado y actualiza updatedAt', async () => {
+            const created = await service.create({ restaurantId: 'r1', number: 1, capacity: 2 })
+            await repo.save({ ...created, updatedAt: '2000-01-01T00:00:00.000Z' })
+
+            const updated = await service.updateStatus('r1', created.id, ' Ocupada ')
+
+            expect(updated.status).toBe('ocupada')
+            expect(updated.updatedAt).not.toBe('2000-01-01T00:00:00.000Z')
+            expect(await repo.findById(created.id)).toEqual(updated)
+        })
+
+        it.each(['rota', '', undefined])('lanza InvalidTableStatusError con %s', async (status) => {
+            const created = await service.create({ restaurantId: 'r1', number: 1, capacity: 2 })
+            await expect(service.updateStatus('r1', created.id, status as any)).rejects.toThrow(InvalidTableStatusError)
+        })
+
+        it('lanza TableNotFoundError si no existe o es de otro restaurante', async () => {
+            const created = await service.create({ restaurantId: 'r1', number: 1, capacity: 2 })
+            await expect(service.updateStatus('r1', 'no-existe', 'libre')).rejects.toThrow(TableNotFoundError)
+            await expect(service.updateStatus('r2', created.id, 'libre')).rejects.toThrow(TableNotFoundError)
+        })
+
+        it('genera un código RT-#### al pasar a reservada', async () => {
+            const created = await service.create({ restaurantId: 'r1', number: 1, capacity: 2 })
+            const updated = await service.updateStatus('r1', created.id, 'reservada')
+            expect(updated.reservationCode).toMatch(/^RT-\d{4}$/)
+        })
+
+        it('reintenta si el código ya lo usa otra mesa reservada del restaurante', async () => {
+            const codes = ['RT-1111', 'RT-1111', 'RT-2222']
+            service = new TableService(repo, () => codes.shift()!)
+            const a = await service.create({ restaurantId: 'r1', number: 1, capacity: 2 })
+            const b = await service.create({ restaurantId: 'r1', number: 2, capacity: 2 })
+
+            expect((await service.updateStatus('r1', a.id, 'reservada')).reservationCode).toBe('RT-1111')
+            expect((await service.updateStatus('r1', b.id, 'reservada')).reservationCode).toBe('RT-2222')
+        })
+
+        it('borra el código al salir de reservada', async () => {
+            const created = await service.create({ restaurantId: 'r1', number: 1, capacity: 2 })
+            await service.updateStatus('r1', created.id, 'reservada')
+            const updated = await service.updateStatus('r1', created.id, 'libre')
+            expect(updated.reservationCode).toBeNull()
+        })
+
+        it('conserva el código al repetir reservada', async () => {
+            const created = await service.create({ restaurantId: 'r1', number: 1, capacity: 2 })
+            const first = await service.updateStatus('r1', created.id, 'reservada')
+            const second = await service.updateStatus('r1', created.id, 'reservada')
+            expect(second.reservationCode).toBe(first.reservationCode)
+        })
+
+        it('permite repetir el estado actual', async () => {
+            const created = await service.create({ restaurantId: 'r1', number: 1, capacity: 2 })
+            await expect(service.updateStatus('r1', created.id, 'libre')).resolves.toMatchObject({ status: 'libre' })
         })
     })
 })
